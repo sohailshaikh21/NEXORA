@@ -1,0 +1,97 @@
+/* Polish layer for Home Dashboard — image match */
+.home-shell .mountains {
+  height: 285px;
+  background-image:
+    linear-gradient(180deg, rgba(216, 202, 255, 0.05), rgba(255, 255, 255, 0.12) 45%, #d8caff 100%),
+    url('/nexora-lake-lavender.png');
+  background-position: center 28%;
+  filter: saturate(1.28) brightness(1.08);
+}
+
+.home-shell .glass {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.84), rgba(255, 255, 255, 0.58));
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  box-shadow: 0 10px 26px rgba(74, 46, 170, 0.16),
+              inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.home-shell .avatar-img,
+.home-shell .avatar-svg {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+.home-shell .user span,
+.home-shell .person > span {
+  padding: 0;
+  overflow: hidden;
+}
+
+.home-shell .bot {
+  width: 92px;
+  height: 88px;
+  background: radial-gradient(circle at 50% 45%, #fff 0%, #efe6ff 55%, rgba(233, 221, 255, 0) 75%);
+}
+
+.home-shell .bot svg {
+  width: 86px;
+  height: 84px;
+  filter: drop-shadow(0 6px 10px rgba(96, 45, 220, 0.22));
+}
+
+.home-shell .laptop svg {
+  width: 34px;
+  height: 34px;
+  color: #221d69;
+}
+
+.home-shell .crown {
+  color: #f5b21b;
+  margin-left: 4px;
+  vertical-align: -2px;
+  display: inline-block;
+}
+
+.home-shell .nudge-head svg {
+  color: #f5a524;
+  fill: #f5a524;
+  vertical-align: -2px;
+  margin-right: 4px;
+}
+
+.home-shell .nudge-body > span {
+  background: linear-gradient(145deg, #e7d8ff, #c4a9ff);
+}
+
+.home-shell .welcome h1 {
+  font-size: 30px;
+  font-weight: 800;
+  color: #11165f;
+}
+
+.home-shell .metric strong {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.home-shell .sidebar nav button {
+  font-weight: 600;
+}
+
+.home-shell .brand b {
+  font-size: 25px;
+  font-weight: 800;
+}
+
+.home-shell .brand small {
+  opacity: 0.95;
+}
+
+/* Break markers on Work Rhythm */
+.home-shell .chart .recharts-reference-line-line {
+  stroke: #6b52c9;
+  stroke-dasharray: 4 4;
+}

@@ -4,15 +4,15 @@ import PrivacyScreen from './screens/PrivacyScreen';
 import SetupScreen, { type SetupData } from './screens/SetupScreen';
 import LockScreen from './screens/LockScreen';
 import HomeScreen from './screens/HomeScreen';
+import AnalyticsScreen from './screens/AnalyticsScreen';
 
-type Screen = 'welcome' | 'privacy' | 'setup' | 'lock' | 'home';
+type Screen = 'welcome' | 'privacy' | 'setup' | 'lock' | 'home' | 'analytics';
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('welcome');
   const [profile, setProfile] = useState<SetupData | null>(null);
   const [ready, setReady] = useState(false);
 
-  // App start: localStorage check (PDF Part 4: onboarding done -> PIN ho to Lock, warna Home)
   useEffect(() => {
     const done = localStorage.getItem('nexora_onboarding_done') === 'true';
     const savedProfile = localStorage.getItem('nexora_profile');
@@ -44,12 +44,7 @@ export default function App() {
     setProfile(data);
     localStorage.setItem('nexora_profile', JSON.stringify(data));
     localStorage.setItem('nexora_onboarding_done', 'true');
-
-    if (data.pinEnabled && data.pin) {
-      setScreen('lock');
-    } else {
-      setScreen('home');
-    }
+    setScreen(data.pinEnabled && data.pin ? 'lock' : 'home');
   };
 
   const handleLockReset = () => {
@@ -88,8 +83,25 @@ export default function App() {
     );
   }
 
+  if (screen === 'analytics') {
+    return (
+      <AnalyticsScreen
+        onNavigate={(nav) => {
+          if (nav === 'Home') setScreen('home');
+        }}
+      />
+    );
+  }
+
   if (screen === 'home') {
-    return <HomeScreen userName={profile?.name} />;
+    return (
+      <HomeScreen
+        userName={profile?.name}
+        onNavigate={(nav) => {
+          if (nav === 'Analytics') setScreen('analytics');
+        }}
+      />
+    );
   }
 
   return <WelcomeScreen onGetStarted={() => setScreen('privacy')} />;

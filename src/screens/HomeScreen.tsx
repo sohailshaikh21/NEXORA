@@ -1,71 +1,27 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import {
-  Home,
-  BarChart3,
-  Bell,
-  MessageCircle,
-  UserRound,
-  Settings,
-  Search,
-  ChevronDown,
-  ChevronRight,
-  Clock3,
-  Coffee,
-  Flame,
-  Star,
-  CalendarDays,
-  Eye,
-  Droplet,
-  Footprints,
-  Heart,
-  ShieldCheck,
-  Moon,
-  ArrowRight,
-  Send,
-  Check,
-  Sparkles,
-  Trophy,
-  Minus,
-  Square,
-  X,
+  Home, BarChart3, Bell, MessageCircle, UserRound, Settings, Search, ChevronDown,
+  ChevronRight, Clock3, Coffee, Flame, Star, CalendarDays, Eye, Droplet, Footprints,
+  Heart, ShieldCheck, Moon, ArrowRight, Send, Check, Sparkles, Trophy, Minus, Square,
+  X, Zap, GlassWater, Laptop, Crown,
 } from 'lucide-react';
 import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
+  Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip,
+  XAxis, YAxis, ReferenceLine,
 } from 'recharts';
 import './home.css';
+import './home-polish.css';
 
 const trend = [12, 15, 13, 19, 22, 18, 24, 20, 25, 23, 29, 35].map((v, i) => ({ i, v }));
 
 const rhythm = [
-  { t: '9 AM', f: 42, i: 20 },
-  { t: '10 AM', f: 45, i: 14 },
-  { t: '11 AM', f: 31, i: 27 },
-  { t: '12 PM', f: 37, i: 20 },
-  { t: '1 PM', f: 46, i: 14 },
-  { t: '2 PM', f: 42, i: 20 },
-  { t: '3 PM', f: 36, i: 27 },
-  { t: '4 PM', f: 47, i: 16 },
-  { t: '5 PM', f: 41, i: 23 },
+  { t: '9 AM', f: 42, i: 20 }, { t: '10 AM', f: 45, i: 14 }, { t: '11 AM', f: 31, i: 27 },
+  { t: '12 PM', f: 37, i: 20 }, { t: '1 PM', f: 46, i: 14 }, { t: '2 PM', f: 42, i: 20 },
+  { t: '3 PM', f: 36, i: 27 }, { t: '4 PM', f: 47, i: 16 }, { t: '5 PM', f: 41, i: 23 },
   { t: '6 PM', f: 30, i: 16 },
 ];
 
-type Reminder = {
-  id: number;
-  title: string;
-  detail: string;
-  time: string;
-  kind: string;
-  done?: boolean;
-};
-
+type Reminder = { id: number; title: string; detail: string; time: string; kind: string; done?: boolean };
 const initial: Reminder[] = [
   { id: 1, title: 'Eye Rest', detail: '20-20-20 rule · 2 min', time: '11:30 AM', kind: 'eye' },
   { id: 2, title: 'Hydration', detail: 'Drink water', time: '01:00 PM', kind: 'water' },
@@ -74,11 +30,7 @@ const initial: Reminder[] = [
 ];
 
 function Lotus() {
-  return (
-    <div className="lotus">
-      <i /><i /><i /><i /><i />
-    </div>
-  );
+  return <div className="lotus"><i /><i /><i /><i /><i /></div>;
 }
 
 function Trend({ tone }: { tone: string }) {
@@ -93,35 +45,19 @@ function Trend({ tone }: { tone: string }) {
   );
 }
 
-function Metric({
-  title,
-  value,
-  change,
-  icon,
-  tone,
-  bars = false,
-}: {
-  title: string;
-  value: string;
-  change?: string;
-  icon: ReactNode;
-  tone: string;
-  bars?: boolean;
+function Metric({ title, value, change, icon, tone, bars = false }: {
+  title: string; value: string; change?: string; icon: ReactNode; tone: string; bars?: boolean;
 }) {
   return (
     <article className="glass metric">
       <div className={'metric-icon ' + tone}>{icon}</div>
       <div>
         <small>{title}</small>
-        <strong>
-          {value} {change && <em>{change}</em>}
-        </strong>
+        <strong>{value} {change && <em>{change}</em>}</strong>
       </div>
       {bars ? (
         <div className="bars">
-          {[18, 25, 35, 48, 62, 77, 90].map((n, i) => (
-            <i key={i} style={{ height: n + '%' }} />
-          ))}
+          {[18, 25, 35, 48, 62, 77, 90].map((n, i) => <i key={i} style={{ height: n + '%' }} />)}
         </div>
       ) : (
         <Trend tone={tone} />
@@ -137,6 +73,72 @@ function RIcon({ kind }: { kind: string }) {
   return <Heart />;
 }
 
+function RobotMascot() {
+  return (
+    <svg viewBox="0 0 100 96" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="rb-body" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="1" stopColor="#e8dcff" />
+        </linearGradient>
+        <linearGradient id="rb-screen" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#2c1c6e" />
+          <stop offset="1" stopColor="#1a1147" />
+        </linearGradient>
+        <radialGradient id="rb-eye" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stopColor="#b6f7ff" />
+          <stop offset="1" stopColor="#56b8ff" />
+        </radialGradient>
+      </defs>
+      <path d="M50 8v9" stroke="#7a4be8" strokeWidth="3" strokeLinecap="round" />
+      <circle cx="50" cy="6" r="4.5" fill="#9a5bff" stroke="#fff" strokeWidth="2" />
+      <rect x="20" y="18" width="60" height="44" rx="20" fill="url(#rb-body)" stroke="#7c4be6" strokeWidth="2.8" />
+      <rect x="27" y="26" width="46" height="28" rx="14" fill="url(#rb-screen)" />
+      <circle cx="40" cy="38" r="4.5" fill="url(#rb-eye)" />
+      <circle cx="60" cy="38" r="4.5" fill="url(#rb-eye)" />
+      <path d="M45 45c3 2.5 7 2.5 10 0" stroke="#b39bff" strokeWidth="2.2" strokeLinecap="round" />
+      <rect x="14" y="32" width="7" height="14" rx="3.5" fill="#9a5bff" />
+      <rect x="79" y="32" width="7" height="14" rx="3.5" fill="#9a5bff" />
+      <rect x="28" y="62" width="44" height="26" rx="13" fill="url(#rb-body)" stroke="#7c4be6" strokeWidth="2.8" />
+      <path d="M50 72.5c-1.8-2-5.5-2-5.5 1.3 0 2.3 3 4.2 5.5 6 2.5-1.8 5.5-3.7 5.5-6 0-3.3-3.7-3.3-5.5-1.3Z" fill="#b794f4" />
+      <path d="M72 68c6-2 12-9 13-17" stroke="#7c4be6" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="86" cy="49" r="5.5" fill="#fff" stroke="#7c4be6" strokeWidth="2.5" />
+    </svg>
+  );
+}
+
+function Avatar() {
+  const [imgOk, setImgOk] = useState(true);
+  if (imgOk) {
+    return (
+      <img
+        className="avatar-img"
+        src="/avatar-maryam.jpg"
+        alt="Profile"
+        onError={() => setImgOk(false)}
+      />
+    );
+  }
+  return (
+    <svg className="avatar-svg" viewBox="0 0 64 64" aria-hidden="true">
+      <defs>
+        <linearGradient id="av-bg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#e8d8ff" />
+          <stop offset="1" stopColor="#9f7aea" />
+        </linearGradient>
+      </defs>
+      <circle cx="32" cy="32" r="32" fill="url(#av-bg)" />
+      <path d="M10 64c2-13 11-19 22-19s20 6 22 19Z" fill="#5b3ec9" />
+      <ellipse cx="32" cy="31" rx="11.5" ry="13.5" fill="#f9dfd2" />
+      <path d="M15 34c0-13 7-21 17-21s17 8 17 21c0 9-3 14-6 17H21c-3-3-6-8-6-17Z" fill="#1e1647" />
+      <path d="M20 27c4-8 20-10 24 0-6-3-18-3-24 0Z" fill="#1e1647" />
+      <circle cx="27.5" cy="31" r="1.6" fill="#261d58" />
+      <circle cx="36.5" cy="31" r="1.6" fill="#261d58" />
+      <path d="M28 37c2.4 2 5.6 2 8 0" stroke="#b56b78" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function getGreeting() {
   const h = new Date().getHours();
   if (h < 12) return 'Good Morning';
@@ -146,11 +148,11 @@ function getGreeting() {
 
 interface HomeScreenProps {
   userName?: string;
+  onNavigate?: (screen: string) => void;
 }
 
-export default function HomeScreen({ userName }: HomeScreenProps) {
-  const displayName = userName?.trim() || 'there';
-  const initialChar = displayName.charAt(0).toUpperCase();
+export default function HomeScreen({ userName, onNavigate }: HomeScreenProps) {
+  const displayName = userName?.trim() || 'Maryam';
 
   const [active, setActive] = useState('Home');
   const [dark, setDark] = useState(false);
@@ -163,29 +165,25 @@ export default function HomeScreen({ userName }: HomeScreenProps) {
   const [notice, setNotice] = useState(false);
 
   const visible = useMemo(
-    () =>
-      items.filter((x) =>
-        (x.title + ' ' + x.detail).toLowerCase().includes(query.toLowerCase())
-      ),
+    () => items.filter((x) => (x.title + ' ' + x.detail).toLowerCase().includes(query.toLowerCase())),
     [items, query]
   );
 
   const send = () => {
-    if (message.trim()) {
-      setChat([...chat, message.trim()]);
-      setMessage('');
-    }
+    if (message.trim()) { setChat([...chat, message.trim()]); setMessage(''); }
+  };
+
+  const handleNav = (name: string) => {
+    setActive(name);
+    onNavigate?.(name);
   };
 
   return (
     <main className={'home-shell ' + (dark ? 'dark' : '')}>
       <div className="mountains" />
 
-      {/* SIDEBAR */}
       <aside className="sidebar">
-        <div className="dots">
-          <i /><i /><i />
-        </div>
+        <div className="dots"><i /><i /><i /></div>
         <div className="brand">
           <Lotus />
           <b>NEXORA</b>
@@ -200,14 +198,8 @@ export default function HomeScreen({ userName }: HomeScreenProps) {
             { n: 'Profile', i: <UserRound /> },
             { n: 'Settings', i: <Settings /> },
           ].map((x) => (
-            <button
-              key={x.n}
-              className={active === x.n ? 'selected' : ''}
-              onClick={() => setActive(x.n)}
-            >
-              {x.i}
-              <span>{x.n}</span>
-              {x.badge && <b className="badge">{x.badge}</b>}
+            <button key={x.n} className={active === x.n ? 'selected' : ''} onClick={() => handleNav(x.n)}>
+              {x.i}<span>{x.n}</span>{x.badge && <b className="badge">{x.badge}</b>}
             </button>
           ))}
         </nav>
@@ -219,15 +211,11 @@ export default function HomeScreen({ userName }: HomeScreenProps) {
           </p>
         </div>
         <button className="dark-toggle" onClick={() => setDark(!dark)}>
-          <Moon />
-          Dark Mode
-          <i className={dark ? 'switch on' : 'switch'}>
-            <b />
-          </i>
+          <Moon /> Dark Mode
+          <i className={dark ? 'switch on' : 'switch'}><b /></i>
         </button>
       </aside>
 
-      {/* MAIN */}
       <section className="main">
         <header>
           <label className="search">
@@ -239,12 +227,9 @@ export default function HomeScreen({ userName }: HomeScreenProps) {
             />
           </label>
           <div className="header-actions">
-            <button className="bell" onClick={() => setNotice(!notice)}>
-              <Bell />
-              <b>2</b>
-            </button>
-            <button className="user" onClick={() => setActive('Profile')}>
-              <span>{initialChar}</span>
+            <button className="bell" onClick={() => setNotice(!notice)}><Bell /><b>2</b></button>
+            <button className="user" onClick={() => handleNav('Profile')}>
+              <span><Avatar /></span>
               <ChevronDown />
             </button>
             <div className="win-controls" aria-hidden="true">
@@ -263,19 +248,12 @@ export default function HomeScreen({ userName }: HomeScreenProps) {
 
         <div className="welcome">
           <div>
-            <h1>
-              {getGreeting()}, {displayName}!
-            </h1>
+            <h1>{getGreeting()}, {displayName}!</h1>
             <p>Take a deep breath. You're doing amazing today!</p>
           </div>
-          <div className="quote">
-            A calm mind
-            <br />
-            creates a happy life ♡
-          </div>
+          <div className="quote">A calm mind<br />creates a happy life ♡</div>
         </div>
 
-        {/* 4 METRICS — SAMPLE values until backend wiring (Part 10) */}
         <div className="metrics">
           <Metric title="Screen Time Today" value="5h 20m" change="↓ 12%" icon={<Clock3 />} tone="purple" />
           <Metric title="Break Adherence" value="78%" change="↑ 8%" icon={<Coffee />} tone="teal" />
@@ -283,27 +261,28 @@ export default function HomeScreen({ userName }: HomeScreenProps) {
           <Metric title="Wellness Score" value="92 / 100" icon={<Star />} tone="blue" />
         </div>
 
-        {/* MIDDLE ROW */}
         <div className="middle">
           <section className="glass rhythm">
             <div className="heading">
-              <h2>
-                <BarChart3 />
-                Work Rhythm
-              </h2>
+              <h2><BarChart3 />Work Rhythm</h2>
               <button>Today ⌄</button>
             </div>
-            <div className="legend">
-              <span>● Focus</span>
-              <span>● Idle</span>
-            </div>
+            <div className="legend"><span>● Focus</span><span>● Idle</span></div>
             <div className="chart">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={rhythm} barGap={3}>
+                <BarChart data={rhythm} barGap={3} margin={{ top: 22, right: 4, left: 4, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(70,50,150,.15)" />
                   <XAxis dataKey="t" tick={{ fontSize: 11, fill: 'var(--ink)' }} />
-                  <YAxis domain={[0, 60]} ticks={[0, 15, 30, 45, 60]} tick={{ fontSize: 11, fill: 'var(--ink)' }} />
+                  <YAxis
+                    domain={[0, 60]}
+                    ticks={[0, 15, 30, 45, 60]}
+                    tick={{ fontSize: 11, fill: 'var(--ink)' }}
+                    label={{ value: 'Time (minutes)', angle: -90, position: 'insideLeft', style: { fontSize: 10, fill: '#11165f' } }}
+                  />
                   <Tooltip />
+                  <ReferenceLine x="11 AM" stroke="#6b52c9" strokeDasharray="4 4" label={{ value: 'Break', position: 'top', fill: '#3c2e86', fontSize: 10 }} />
+                  <ReferenceLine x="1 PM" stroke="#6b52c9" strokeDasharray="4 4" label={{ value: 'Break', position: 'top', fill: '#3c2e86', fontSize: 10 }} />
+                  <ReferenceLine x="4 PM" stroke="#6b52c9" strokeDasharray="4 4" label={{ value: 'Break', position: 'top', fill: '#3c2e86', fontSize: 10 }} />
                   <Bar dataKey="f" fill="#8245eb" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="i" fill="#c9c5d7" radius={[4, 4, 0, 0]} />
                 </BarChart>
@@ -313,50 +292,33 @@ export default function HomeScreen({ userName }: HomeScreenProps) {
 
           <section className="glass state">
             <div className="heading">
-              <h2>
-                <UserRound />
-                Current Work State
-              </h2>
+              <h2><UserRound />Current Work State</h2>
               <span className="status">● Focus</span>
             </div>
             <div className="state-content">
-              <div className="laptop">✓</div>
+              <div className="laptop"><Laptop /></div>
               <div>
                 <h3>Focus</h3>
                 <p>Nudges paused during meetings (Google Calendar synced).</p>
               </div>
             </div>
-            <div className="statebar">
-              <i /><i /><i />
-            </div>
+            <div className="statebar"><i /><i /><i /></div>
             <div className="statelegend">● Focus　 ● Meeting　 ● Idle</div>
           </section>
 
           <section className="glass reminders">
             <div className="heading">
-              <h2>
-                <CalendarDays />
-                Upcoming Reminders
-              </h2>
-              <button onClick={() => setActive('Reminders')}>
-                View All <ArrowRight />
-              </button>
+              <h2><CalendarDays />Upcoming Reminders</h2>
+              <button onClick={() => handleNav('Reminders')}>View All <ArrowRight /></button>
             </div>
             {visible.map((r) => (
               <div className={'reminder ' + (r.done ? 'completed' : '')} key={r.id}>
-                <span className={'rem-icon ' + r.kind}>
-                  <RIcon kind={r.kind} />
-                </span>
-                <div>
-                  <b>{r.title}</b>
-                  <small>{r.detail}</small>
-                </div>
+                <span className={'rem-icon ' + r.kind}><RIcon kind={r.kind} /></span>
+                <div><b>{r.title}</b><small>{r.detail}</small></div>
                 <time>{r.time}</time>
                 <button
                   className="round"
-                  onClick={() =>
-                    setItems(items.map((x) => (x.id === r.id ? { ...x, done: !x.done } : x)))
-                  }
+                  onClick={() => setItems(items.map((x) => (x.id === r.id ? { ...x, done: !x.done } : x)))}
                 >
                   {r.done ? <Check /> : <ChevronRight />}
                 </button>
@@ -365,85 +327,46 @@ export default function HomeScreen({ userName }: HomeScreenProps) {
           </section>
         </div>
 
-        {/* BOTTOM ROW */}
         <div className="bottom">
           <section className="glass assistant">
             <div className="heading">
-              <h2>
-                <Sparkles />
-                NEXORA Assistant
-              </h2>
+              <h2><Sparkles />NEXORA Assistant</h2>
               <span className="online">● Online</span>
             </div>
             <div className="assistant-body">
-              <div className="bot">✦</div>
+              <div className="bot"><RobotMascot /></div>
               <div>
-                <small className="disclaimer">
-                  General wellness support, not medical advice.
-                </small>
-                <p>You've had 2h 40m of unbroken focus today. Consider taking a short break!</p>
-                {chat.map((m, i) => (
-                  <p className="sent" key={i}>
-                    {m}
-                  </p>
-                ))}
+                <small className="disclaimer">General wellness support, not medical advice.</small>
+                <p>You've had 2h 40m of unbroken focus today. Consider taking a short break! 😊</p>
+                {chat.map((m, i) => <p className="sent" key={i}>{m}</p>)}
               </div>
             </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                send();
-              }}
-            >
-              <input
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                placeholder="Type your message..."
-              />
-              <button type="submit">
-                <Send />
-              </button>
+            <form onSubmit={(e) => { e.preventDefault(); send(); }}>
+              <input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Type your message..." />
+              <button type="submit"><Send /></button>
             </form>
           </section>
 
           <section className="glass nudge">
             <div className="heading">
-              <h2>ϟ　Next Nudge</h2>
+              <h2 className="nudge-head"><Zap size={18} /> Next Nudge</h2>
             </div>
             {done ? (
               <div className="done">
-                <Check />
-                Nudge completed
-                <button
-                  onClick={() => {
-                    setDone(false);
-                    setSnoozed(false);
-                  }}
-                >
-                  Undo
-                </button>
+                <Check /> Nudge completed
+                <button onClick={() => { setDone(false); setSnoozed(false); }}>Undo</button>
               </div>
             ) : (
               <>
                 <div className="nudge-body">
-                  <span>
-                    <Droplet />
-                  </span>
+                  <span><GlassWater /></span>
                   <div>
                     <h3>Hydration</h3>
                     <p>You haven't logged water in 2 hours.</p>
                   </div>
                 </div>
                 <div className="actions">
-                  <button
-                    className="primary"
-                    onClick={() => {
-                      setDone(true);
-                      setSnoozed(false);
-                    }}
-                  >
-                    Done
-                  </button>
+                  <button className="primary" onClick={() => { setDone(true); setSnoozed(false); }}>Done</button>
                   <button onClick={() => setSnoozed(true)}>
                     {snoozed ? 'Snoozed 10 min' : 'Snooze 10 min'}
                   </button>
@@ -455,39 +378,23 @@ export default function HomeScreen({ userName }: HomeScreenProps) {
 
           <section className="glass profile">
             <div className="heading">
-              <h2>
-                <UserRound />
-                Profile
-              </h2>
-              <button onClick={() => setActive('Profile')}>View Profile →</button>
+              <h2><UserRound />Profile</h2>
+              <button onClick={() => handleNav('Profile')}>View Profile →</button>
             </div>
             <div className="person">
-              <span>{initialChar}</span>
+              <span><Avatar /></span>
               <div>
                 <b>{displayName}</b>
-                <small>Wellness Explorer　♛</small>
+                <small>Wellness Explorer <Crown size={14} className="crown" /></small>
               </div>
             </div>
             <div className="stats">
-              <div>
-                <Trophy />
-                <b>6</b>
-                <small>Streak</small>
-              </div>
-              <div>
-                <Star />
-                <b>850</b>
-                <small>Points</small>
-              </div>
-              <div>
-                <ShieldCheck />
-                <b>3</b>
-                <small>Badges</small>
-              </div>
+              <div><Trophy /><b>6</b><small>Streak</small></div>
+              <div><Star /><b>850</b><small>Points</small></div>
+              <div><ShieldCheck /><b>3</b><small>Badges</small></div>
             </div>
-            <button className="privacy-link" onClick={() => setActive('Settings')}>
-              <ShieldCheck />
-              Privacy &amp; Settings <ArrowRight />
+            <button className="privacy-link" onClick={() => handleNav('Settings')}>
+              <ShieldCheck /> Privacy &amp; Settings <ArrowRight />
             </button>
           </section>
         </div>

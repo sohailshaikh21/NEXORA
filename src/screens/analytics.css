@@ -1,0 +1,363 @@
+/* ================= Analytics Page — Exact Target Match ================= */
+.analytics-page {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  width: 100vw;
+  height: 100vh;
+  padding: 12px;
+  overflow: hidden;
+  isolation: isolate;
+  font-family: 'Nunito Sans', Arial, sans-serif;
+  color: #11165f;
+  background: linear-gradient(135deg, #d4c4ff 0%, #bfaef7 50%, #ded3ff 100%);
+}
+
+.analytics-page * { box-sizing: border-box; }
+
+/* Photo sirf top 125px me -> cards pure cool lavender par, beige wash gayab */
+.analytics-page::before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 130px;
+  background-image:
+    linear-gradient(180deg, rgba(190, 168, 255, 0.45) 0%, rgba(212, 196, 255, 0.72) 65%, #d4c4ff 100%),
+    url('/nexora-lake-lavender.png');
+  background-size: cover;
+  background-position: center 30%;
+  background-repeat: no-repeat;
+}
+
+.analytics-page::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  right: 0;
+  top: 115px;
+  height: 30px;
+  background: linear-gradient(180deg, rgba(212, 196, 255, 0) 0%, #d4c4ff 100%);
+  pointer-events: none;
+}
+
+/* ================= SIDEBAR ================= */
+.analytics-page .sidebar {
+  position: relative;
+  z-index: 4;
+  width: 200px;
+  flex: 0 0 200px;
+  height: 100%;
+  border-radius: 22px;
+  padding: 13px 11px 12px;
+  background: linear-gradient(180deg, #11103d 0%, #21145e 68%, #35176e 100%);
+  box-shadow: 0 10px 32px rgba(36, 20, 91, 0.42);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+}
+
+.analytics-page .mac-dots { display: flex; gap: 7px; margin: 0 0 8px 2px; }
+.analytics-page .mac-dots i { width: 11px; height: 11px; border-radius: 50%; background: #ff5964; }
+.analytics-page .mac-dots i:nth-child(2) { background: #ffc34d; }
+.analytics-page .mac-dots i:nth-child(3) { background: #23c779; }
+
+.analytics-page .brand { display: flex; flex-direction: column; align-items: center; padding-bottom: 12px; }
+.analytics-page .lotus { width: 60px; height: 54px; filter: drop-shadow(0 5px 10px rgba(154, 85, 255, 0.4)); }
+.analytics-page .brand b { font-size: 23px; font-weight: 800; letter-spacing: 0.3px; margin-top: 2px; }
+.analytics-page .brand span { font-size: 10.5px; margin-top: 3px; color: #e6ddff; font-weight: 500; }
+
+.analytics-page .sidebar nav { display: flex; flex-direction: column; gap: 6px; }
+.analytics-page .navitem {
+  height: 42px; border-radius: 13px; display: flex; align-items: center; gap: 11px;
+  padding: 0 12px; color: #e9e3ff; font-size: 13.5px; font-weight: 600; cursor: pointer;
+}
+.analytics-page .navitem.active {
+  background: linear-gradient(100deg, #7c3aed, #5221cc);
+  box-shadow: 0 4px 14px rgba(86, 37, 217, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+  color: #fff; font-weight: 700;
+}
+.analytics-page .navitem em {
+  font-style: normal; background: #ff536b; border-radius: 50%;
+  width: 20px; height: 20px; display: grid; place-items: center;
+  margin-left: auto; font-size: 11px; font-weight: 700;
+}
+
+.analytics-page .privacy {
+  margin-top: auto; margin-bottom: 8px; border: 1px solid rgba(154, 125, 255, 0.42);
+  border-radius: 14px; padding: 9px 8px; display: flex; gap: 8px;
+  background: rgba(56, 32, 130, 0.48);
+}
+.analytics-page .privacy-shield {
+  width: 26px; height: 26px; border-radius: 8px; background: #22A06B;
+  display: grid; place-items: center; flex-shrink: 0;
+  box-shadow: 0 3px 8px rgba(34, 160, 107, 0.4);
+}
+.analytics-page .privacy b { font-size: 9.3px; line-height: 1.35; display: block; color: #fff; font-weight: 700; }
+.analytics-page .privacy p { font-size: 8.6px; line-height: 1.35; margin: 4px 0 0; color: #d6ceff; font-weight: 500; }
+
+.analytics-page .dark {
+  display: flex; align-items: center; gap: 8px; padding-top: 8px;
+  font-size: 12px; font-weight: 600; border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+.analytics-page .dark i {
+  margin-left: auto; width: 38px; height: 21px; border-radius: 20px;
+  background: linear-gradient(90deg, #7b45f0, #5a24d8); position: relative;
+}
+.analytics-page .dark i::after {
+  content: ""; position: absolute; width: 15px; height: 15px; background: #fff;
+  border-radius: 50%; right: 3px; top: 3px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+/* ================= MAIN ================= */
+.analytics-page .main {
+  flex: 1; min-width: 0; min-height: 0;
+  display: flex; flex-direction: column; gap: 10px; overflow: hidden;
+}
+
+.analytics-page .an-topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  height: 40px; flex: 0 0 auto;
+}
+.analytics-page .search {
+  height: 38px; width: min(430px, 46%); border-radius: 24px;
+  background: rgba(255, 255, 255, 0.86); border: 1px solid rgba(255, 255, 255, 0.96);
+  box-shadow: 0 3px 12px rgba(92, 68, 180, 0.14);
+  display: flex; align-items: center; gap: 9px; padding: 0 15px;
+  font-size: 12.5px; font-weight: 500; color: #2a2550;
+}
+.analytics-page .topright { display: flex; align-items: center; gap: 11px; position: relative; }
+.analytics-page .bell-wrap { position: relative; display: grid; place-items: center; }
+.analytics-page .bell-wrap .badge {
+  position: absolute; top: -6px; right: -7px; background: #ff4d66; color: #fff;
+  width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 10px; font-weight: 700; border: 2px solid #fff;
+}
+.analytics-page .avatar {
+  width: 38px; height: 38px; border: 2.5px solid #fff; border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(72, 50, 139, 0.3);
+}
+.analytics-page .win-controls { display: flex; align-items: center; gap: 2px; margin-left: 6px; }
+.analytics-page .win-controls button {
+  width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent;
+  color: #11165f; display: grid; place-items: center; opacity: 0.7; cursor: pointer;
+}
+
+.analytics-page .an-header-row {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 12px; flex: 0 0 auto;
+}
+.analytics-page .heading h1 {
+  font-size: 32px; line-height: 1.05; margin: 0 0 2px; font-weight: 800;
+  letter-spacing: -0.8px; color: #11165f;
+}
+.analytics-page .heading p { font-size: 13px; margin: 0; color: #2a2550; font-weight: 500; }
+
+.analytics-page .controls-wrap { display: flex; align-items: center; gap: 9px; }
+.analytics-page .controls {
+  display: flex; align-items: center; height: 36px;
+  background: rgba(255, 255, 255, 0.86); border: 1px solid rgba(255, 255, 255, 0.96);
+  border-radius: 22px; padding: 3px; box-shadow: 0 3px 10px rgba(107, 76, 182, 0.14);
+}
+.analytics-page .controls button {
+  border: 0; background: transparent; color: #11165f; padding: 5px 13px;
+  border-radius: 16px; font: 600 12.5px 'Nunito Sans', Arial; cursor: pointer;
+}
+.analytics-page .controls .week {
+  background: linear-gradient(100deg, #7436e9, #5123cb); color: #fff;
+  box-shadow: 0 3px 8px rgba(80, 40, 200, 0.28);
+}
+.analytics-page .ctrl-divider { width: 1px; height: 26px; background: rgba(17, 22, 95, 0.22); }
+.analytics-page .export {
+  display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 15px;
+  border-radius: 18px; border: 1px solid rgba(255, 255, 255, 0.96);
+  background: rgba(255, 255, 255, 0.86); color: #11165f; font-size: 12.5px;
+  font-weight: 700; cursor: pointer; box-shadow: 0 3px 10px rgba(107, 76, 182, 0.14);
+}
+
+/* Crisp cool lavender-white glass (not beige) */
+.analytics-page .glass {
+  background: linear-gradient(160deg, rgba(253, 251, 255, 0.92), rgba(244, 239, 255, 0.80));
+  border: 1px solid rgba(255, 255, 255, 0.98);
+  box-shadow: 0 8px 22px rgba(74, 46, 170, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  border-radius: 20px;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+/* ================= METRICS ================= */
+.analytics-page .metrics {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 11px;
+  height: 94px; flex: 0 0 auto;
+}
+.analytics-page .metric {
+  position: relative; overflow: hidden; padding: 11px 13px 6px;
+  display: flex; align-items: flex-start; gap: 10px;
+}
+.analytics-page .metric-icon {
+  width: 42px; height: 42px; display: grid; place-items: center;
+  border-radius: 50%; flex-shrink: 0;
+}
+.analytics-page .metric-icon.violet {
+  background: linear-gradient(145deg, #ede0ff, #d5b8ff); color: #6825de;
+  box-shadow: 0 4px 10px rgba(112, 55, 225, 0.25);
+}
+.analytics-page .metric-icon.mint {
+  background: linear-gradient(145deg, #d8f9f0, #b7eee0); color: #17a889;
+  box-shadow: 0 4px 10px rgba(23, 168, 137, 0.22);
+}
+.analytics-page .metric-icon.blue {
+  background: linear-gradient(145deg, #e3dcff, #c9beff); color: #5d38de;
+  box-shadow: 0 4px 10px rgba(93, 56, 222, 0.22);
+}
+.analytics-page .metric-text { display: flex; flex-direction: column; gap: 2px; padding-top: 1px; }
+.analytics-page .metric-text span { font-size: 12.5px; font-weight: 700; color: #2a2550; white-space: nowrap; }
+.analytics-page .metric-text strong { font-size: 19.5px; font-weight: 800; color: #11165f; letter-spacing: -0.3px; white-space: nowrap; }
+.analytics-page .metric-text small { font-size: 11.5px; color: #16a377; font-weight: 700; margin-left: 2px; }
+.analytics-page .spark { position: absolute; left: 10px; right: 8px; bottom: 3px; height: 26px; }
+
+/* ================= MIDDLE ROW ================= */
+.analytics-page .rowtop {
+  display: grid; grid-template-columns: 1.52fr 1fr; gap: 11px;
+  flex: 1.08 1 0; min-height: 0;
+}
+.analytics-page .panel {
+  position: relative; padding: 12px 15px; overflow: hidden;
+  display: flex; flex-direction: column; min-height: 0;
+}
+.analytics-page .panel header {
+  display: flex; align-items: center; justify-content: space-between;
+  height: 26px; flex: 0 0 auto;
+}
+.analytics-page .panel header > div { display: flex; align-items: center; gap: 8px; }
+.analytics-page .panel header b { font-size: 16px; font-weight: 800; color: #11165f; letter-spacing: -0.2px; }
+.analytics-page .panel header button {
+  font: 600 12px 'Nunito Sans', Arial; background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(225, 211, 248, 0.92); padding: 5px 11px;
+  border-radius: 14px; color: #11165f; cursor: pointer;
+}
+
+.analytics-page .chart { flex: 1 1 0; min-height: 0; width: 100%; margin-top: 2px; }
+.analytics-page .fri-tip {
+  position: absolute; top: 40px; left: 64%; transform: translateX(-50%);
+  background: #e2ceff; color: #231078; border-radius: 7px; padding: 4px 10px;
+  font-size: 11.5px; font-weight: 700; box-shadow: 0 2px 6px rgba(70, 40, 160, 0.18);
+}
+.analytics-page .fri-tip::after {
+  content: ""; position: absolute; left: 50%; bottom: -4px; transform: translateX(-50%);
+  border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 4px solid #e2ceff;
+}
+
+/* ================= TIME SPLIT (Bada donut + bada legend) ================= */
+.analytics-page .splitbody {
+  flex: 1 1 0; min-height: 0;
+  display: flex; align-items: center; justify-content: center;
+  gap: 24px; padding: 4px 8px 0;
+}
+.analytics-page .donut-wrap {
+  position: relative;
+  width: clamp(145px, 21vh, 178px);
+  height: clamp(145px, 21vh, 178px);
+  flex: 0 0 auto;
+}
+.analytics-page .donut-center {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; pointer-events: none; text-align: center;
+}
+.analytics-page .donut-center strong { font-size: 19px; font-weight: 800; color: #11165f; line-height: 1.1; }
+.analytics-page .donut-center span { font-size: 10.5px; color: #2a2550; font-weight: 600; line-height: 1.3; margin-top: 3px; }
+
+.analytics-page .legend {
+  flex: 0 0 250px;
+  display: flex; flex-direction: column; justify-content: center;
+}
+.analytics-page .legend p {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 0; margin: 0;
+  border-bottom: 1px solid rgba(111, 82, 204, 0.16);
+  font-size: 14px; font-weight: 700; color: #11165f; white-space: nowrap;
+}
+.analytics-page .legend p:last-child { border-bottom: 0; }
+.analytics-page .legend i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.analytics-page .legend b { margin-left: auto; font-size: 13px; font-weight: 800; color: #11165f; }
+
+/* ================= BOTTOM ROW ================= */
+.analytics-page .rowbottom {
+  display: grid; grid-template-columns: 1.05fr 1.22fr 0.9fr; gap: 11px;
+  flex: 1 1 0; min-height: 0;
+}
+.analytics-page .rowbottom .panel { padding: 11px 13px; }
+.analytics-page .rowbottom .panel header b { font-size: 14.5px; }
+.analytics-page .barwrap { flex: 1 1 0; min-height: 0; position: relative; margin-top: 2px; }
+.analytics-page .target {
+  position: absolute; right: 2px; top: 0; background: #c9f5e4; color: #0f7b5c;
+  padding: 3px 9px; border-radius: 6px; font-size: 10px; font-weight: 800;
+}
+
+/* ================= HEATMAP ================= */
+.analytics-page .heat-wrap {
+  flex: 1 1 0; min-height: 0; display: flex; align-items: center;
+  gap: 5px; margin-top: 6px;
+}
+.analytics-page .heat-ylabel {
+  writing-mode: vertical-rl; transform: rotate(180deg);
+  font-size: 10px; font-weight: 700; color: #11165f; letter-spacing: 0.2px; flex: 0 0 auto;
+}
+.analytics-page .heat-main {
+  flex: 1; min-width: 0; display: flex; flex-direction: column;
+  height: 100%; justify-content: center;
+}
+.analytics-page .heatbody { display: flex; gap: 5px; flex: 1 1 0; min-height: 0; }
+.analytics-page .daylabels {
+  display: flex; flex-direction: column; justify-content: space-between;
+  font-size: 10px; font-weight: 700; width: 26px; color: #11165f; padding: 1px 0;
+}
+.analytics-page .heatgrid {
+  flex: 1; display: grid; grid-template-columns: repeat(10, 1fr);
+  grid-template-rows: repeat(7, 1fr); gap: 2.5px;
+}
+.analytics-page .heatgrid i { border-radius: 3px; background: #ece6fc; }
+.analytics-page .heatgrid .h1 { background: #cbb5f7; }
+.analytics-page .heatgrid .h2 { background: #a77df2; }
+.analytics-page .heatgrid .h3 { background: #6425d8; }
+
+.analytics-page .hours {
+  display: grid; grid-template-columns: repeat(10, 1fr);
+  margin-left: 31px; margin-top: 3px; font-size: 8.5px; font-weight: 700;
+  text-align: center; color: #11165f; white-space: nowrap;
+}
+.analytics-page .heat-xlabel {
+  text-align: center; font-size: 10px; font-weight: 700;
+  color: #11165f; margin-top: 2px; padding-left: 26px;
+}
+.analytics-page .heatlegend {
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  font-size: 9px; font-weight: 700; color: #11165f; margin-top: 2px; flex: 0 0 auto;
+}
+.analytics-page .heatlegend span { width: 18px; height: 8px; border-radius: 2px; display: block; }
+
+/* ================= WEEKLY INSIGHTS (Bade icons + bada text + tight rows) ================= */
+.analytics-page .insights-list {
+  flex: 1 1 0; min-height: 0;
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 4px 2px;
+}
+.analytics-page .insights article {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(111, 82, 204, 0.14);
+}
+.analytics-page .insights article:last-child { border-bottom: 0; }
+.analytics-page .ins-ic {
+  width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center; flex: none;
+}
+.analytics-page .ins-ic.purple { background: #ebe0ff; color: #6d34e0; }
+.analytics-page .ins-ic.yellow { background: #fff0c7; color: #e59a00; }
+.analytics-page .ins-ic.green { background: #d4f6e9; color: #1ca67c; }
+.analytics-page .insights article p {
+  font-size: 13px; line-height: 1.4; font-weight: 700; color: #11165f; margin: 0;
+}
