@@ -5,8 +5,20 @@ import SetupScreen, { type SetupData } from './screens/SetupScreen';
 import LockScreen from './screens/LockScreen';
 import HomeScreen from './screens/HomeScreen';
 import AnalyticsScreen from './screens/AnalyticsScreen';
+import RemindersScreen from './screens/RemindersScreen';
+import ChatScreen from './screens/ChatScreen';
+import ProfileScreen from './screens/ProfileScreen';
 
-type Screen = 'welcome' | 'privacy' | 'setup' | 'lock' | 'home' | 'analytics';
+type Screen =
+  | 'welcome'
+  | 'privacy'
+  | 'setup'
+  | 'lock'
+  | 'home'
+  | 'analytics'
+  | 'reminders'
+  | 'chat'
+  | 'profile';
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('welcome');
@@ -53,6 +65,14 @@ export default function App() {
     setScreen('welcome');
   };
 
+  const handleNav = (nav: string) => {
+    if (nav === 'Home') setScreen('home');
+    else if (nav === 'Analytics') setScreen('analytics');
+    else if (nav === 'Reminders') setScreen('reminders');
+    else if (nav === 'Chat') setScreen('chat');
+    else if (nav === 'Profile') setScreen('profile');
+  };
+
   if (!ready) return null;
 
   if (screen === 'privacy') {
@@ -83,25 +103,16 @@ export default function App() {
     );
   }
 
-  if (screen === 'analytics') {
-    return (
-      <AnalyticsScreen
-        onNavigate={(nav) => {
-          if (nav === 'Home') setScreen('home');
-        }}
-      />
-    );
+  if (screen === 'analytics') return <AnalyticsScreen onNavigate={handleNav} />;
+  if (screen === 'reminders') return <RemindersScreen onNavigate={handleNav} />;
+  if (screen === 'chat') return <ChatScreen onNavigate={handleNav} />;
+
+  if (screen === 'profile') {
+    return <ProfileScreen userName={profile?.name} onNavigate={handleNav} />;
   }
 
   if (screen === 'home') {
-    return (
-      <HomeScreen
-        userName={profile?.name}
-        onNavigate={(nav) => {
-          if (nav === 'Analytics') setScreen('analytics');
-        }}
-      />
-    );
+    return <HomeScreen userName={profile?.name} onNavigate={handleNav} />;
   }
 
   return <WelcomeScreen onGetStarted={() => setScreen('privacy')} />;
