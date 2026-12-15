@@ -1,0 +1,342 @@
+/* ===== Scoped Lock Screen CSS ===== */
+.lock-screen {
+  --ink: #10156d;
+  --purple: #6425e8;
+
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  padding: 14px 18px;
+  color: var(--ink);
+  font-family: 'Nunito Sans', 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+  background-color: #cfc3f7;
+  background-image:
+    linear-gradient(180deg, rgba(215, 196, 255, 0.12), rgba(148, 137, 255, 0.28)),
+    url('/nexora-lake-lavender.png'),
+    linear-gradient(135deg, #d8c8ff, #b6b2ff 52%, #e9c8f4);
+  background-position: center, center 48%, center;
+  background-size: cover, cover, cover;
+  background-repeat: no-repeat;
+}
+
+.lock-screen *,
+.lock-screen *::before,
+.lock-screen *::after {
+  box-sizing: border-box;
+}
+
+.lock-screen button {
+  font: inherit;
+}
+
+.lock-veil {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    90deg,
+    rgba(130, 107, 236, 0.18),
+    rgba(255, 255, 255, 0.08),
+    rgba(116, 102, 224, 0.16)
+  );
+  backdrop-filter: saturate(1.08);
+  pointer-events: none;
+}
+
+.lock-content {
+  width: min(100%, 520px);
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.lock-lotus-wrap {
+  height: 64px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 4px;
+}
+
+.lock-lotus {
+  width: 68px;
+  height: 61px;
+  filter: drop-shadow(0 6px 10px rgba(90, 38, 211, 0.2));
+}
+
+.lock-screen h1 {
+  margin: 0;
+  color: #10136e;
+  font-size: clamp(28px, 2.8vw, 38px);
+  line-height: 1.12;
+  letter-spacing: -0.6px;
+  font-weight: 900;
+}
+
+.lock-subtitle {
+  margin: 6px 0 16px;
+  font-size: clamp(15px, 1.5vw, 19px);
+  font-weight: 600;
+  color: #2a2550;
+}
+
+/* PIN Card */
+.pin-card {
+  width: min(100%, 360px);
+  padding: 16px 22px 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.68);
+  box-shadow:
+    0 14px 32px rgba(57, 35, 150, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.pin-dots {
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+  margin: 0 0 12px;
+}
+
+.pin-dot {
+  width: 20px;
+  height: 20px;
+  border: 2px solid #7130ed;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.35);
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.pin-dot.filled {
+  background: #6926ed;
+  border-color: #6926ed;
+  box-shadow: 0 3px 9px rgba(93, 34, 221, 0.18);
+  transform: scale(1.06);
+}
+
+@keyframes lock-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+
+.pin-dots.is-shaking {
+  animation: lock-shake 0.4s ease;
+}
+
+.pin-error {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #e5484d;
+}
+
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 10px;
+}
+
+.key-spacer {
+  min-height: 44px;
+}
+
+.key {
+  min-height: 44px;
+  border: 1.5px solid rgba(111, 84, 220, 0.24);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.45);
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background 0.15s, border-color 0.15s, transform 0.15s;
+}
+
+.key:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(101, 39, 226, 0.58);
+  transform: translateY(-1px);
+}
+
+.key:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.key:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.key:focus-visible,
+.forgot:focus-visible {
+  outline: 3px solid #6425e8;
+  outline-offset: 2px;
+}
+
+.lock-divider {
+  height: 1px;
+  background: rgba(104, 82, 190, 0.15);
+  margin: 10px 0 6px;
+}
+
+.forgot {
+  border: 0;
+  background: transparent;
+  color: #5c20d7;
+  font-size: 14.5px;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 4px 10px;
+}
+
+.forgot:hover {
+  color: #4c19c8;
+  text-decoration: underline;
+}
+
+.lock-privacy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #1c1466;
+}
+
+.lock-privacy svg {
+  color: #6425e8;
+  flex: 0 0 auto;
+}
+
+.lock-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 18px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: rgba(42, 37, 80, 0.88);
+}
+
+.lock-footer svg {
+  color: #151a9a;
+  flex: 0 0 auto;
+}
+
+/* Forgot PIN Modal */
+.forgot-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(20, 12, 56, 0.45);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.forgot-modal {
+  width: min(100%, 360px);
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 22px 20px 18px;
+  text-align: center;
+  box-shadow: 0 18px 40px rgba(30, 16, 90, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+}
+
+.forgot-icon {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 10px;
+  border-radius: 50%;
+  background: rgba(229, 72, 77, 0.12);
+  display: grid;
+  place-items: center;
+}
+
+.forgot-modal h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 800;
+  color: #100b61;
+}
+
+.forgot-modal p {
+  margin: 0 0 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #2a2550;
+  line-height: 1.4;
+}
+
+.forgot-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+.forgot-cancel-btn,
+.forgot-erase-btn {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.forgot-cancel-btn {
+  border: 1.5px solid rgba(96, 36, 223, 0.5);
+  background: #fff;
+  color: #100b61;
+}
+
+.forgot-erase-btn {
+  border: none;
+  background: #e5484d;
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(229, 72, 77, 0.3);
+}
+
+.forgot-cancel-btn:hover {
+  background: #f3eeff;
+}
+
+.forgot-erase-btn:hover {
+  filter: brightness(1.05);
+}
+
+@media (max-height: 700px) {
+  .lock-lotus-wrap { height: 52px; }
+  .lock-lotus { width: 54px; height: 48px; }
+  .lock-subtitle { margin-bottom: 10px; }
+  .pin-card { padding: 12px 18px 10px; }
+  .pin-dots { margin-bottom: 8px; }
+  .key, .key-spacer { min-height: 40px; }
+  .lock-privacy { margin-top: 10px; }
+  .lock-footer { margin-top: 10px; }
+}
+
+@media (max-width: 480px) {
+  .pin-card { padding: 14px 14px 10px; border-radius: 20px; }
+  .keypad { gap: 6px 8px; }
+  .key, .key-spacer { min-height: 42px; font-size: 18px; }
+}

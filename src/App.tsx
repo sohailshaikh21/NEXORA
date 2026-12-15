@@ -1,13 +1,32 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import WelcomeScreen from './screens/WelcomeScreen';
 import PrivacyScreen from './screens/PrivacyScreen';
 import SetupScreen, { type SetupData } from './screens/SetupScreen';
+import LockScreen from './screens/LockScreen';
+import HomeScreen from './screens/HomeScreen';
 
-type Screen = 'welcome' | 'privacy' | 'setup' | 'home';
+type Screen = 'welcome' | 'privacy' | 'setup' | 'lock' | 'home';
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('welcome');
   const [profile, setProfile] = useState<SetupData | null>(null);
+  const [ready, setReady] = useState(false);
+
+  // App start: localStorage check (PDF Part 4: onboarding done -> PIN ho to Lock, warna Home)
+  useEffect(() => {
+    const done = localStorage.getItem('nexora_onboarding_done') === 'true';
+    const savedProfile = localStorage.getItem('nexora_profile');
+    if (done && savedProfile) {
+      try {
+        const parsed: SetupData = JSON.parse(savedProfile);
+        setProfile(parsed);
+        setScreen(parsed.pinEnabled && parsed.pin ? 'lock' : 'home');
+      } catch {
+        setScreen('welcome');
+      }
+    }
+    setReady(true);
+  }, []);
 
   const handlePrivacyAgree = (data: {
     trackAppCategory: boolean;
@@ -25,8 +44,21 @@ export default function App() {
     setProfile(data);
     localStorage.setItem('nexora_profile', JSON.stringify(data));
     localStorage.setItem('nexora_onboarding_done', 'true');
-    setScreen('home');
+
+    if (data.pinEnabled && data.pin) {
+      setScreen('lock');
+    } else {
+      setScreen('home');
+    }
   };
+
+  const handleLockReset = () => {
+    localStorage.clear();
+    setProfile(null);
+    setScreen('welcome');
+  };
+
+  if (!ready) return null;
 
   if (screen === 'privacy') {
     return (
@@ -46,45 +78,18 @@ export default function App() {
     );
   }
 
-  if (screen === 'home') {
+  if (screen === 'lock') {
     return (
-      <main className="welcome-page">
-        <div className="landscape" aria-hidden="true" />
-        <div className="scene-wash" aria-hidden="true" />
-        <div
-          className="welcome-content"
-          style={{ justifyContent: 'center', gap: 16 }}
-        >
-          <h1
-            style={{
-              color: '#0b176d',
-              fontSize: 36,
-              fontWeight: 800,
-              margin: 0,
-            }}
-          >
-            Welcome, {profile?.name || 'there'}!
-          </h1>
-          <p
-            style={{
-              color: '#121b69',
-              fontSize: 16,
-              fontWeight: 600,
-              margin: 0,
-            }}
-          >
-            Onboarding complete. Home Dashboard next step me aayega.
-          </p>
-          <button
-            className="start-button"
-            type="button"
-            onClick={() => setScreen('welcome')}
-          >
-            Back to Welcome
-          </button>
-        </div>
-      </main>
+      <LockScreen
+        expectedPin={profile?.pin}
+        onUnlock={() => setScreen('home')}
+        onReset={handleLockReset}
+      />
     );
+  }
+
+  if (screen === 'home') {
+    return <HomeScreen userName={profile?.name} />;
   }
 
   return <WelcomeScreen onGetStarted={() => setScreen('privacy')} />;
