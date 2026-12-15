@@ -8,6 +8,7 @@ import AnalyticsScreen from './screens/AnalyticsScreen';
 import RemindersScreen from './screens/RemindersScreen';
 import ChatScreen from './screens/ChatScreen';
 import ProfileScreen from './screens/ProfileScreen';
+import SettingsScreen from './screens/SettingsScreen';
 
 type Screen =
   | 'welcome'
@@ -18,7 +19,8 @@ type Screen =
   | 'analytics'
   | 'reminders'
   | 'chat'
-  | 'profile';
+  | 'profile'
+  | 'settings';
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('welcome');
@@ -71,6 +73,7 @@ export default function App() {
     else if (nav === 'Reminders') setScreen('reminders');
     else if (nav === 'Chat') setScreen('chat');
     else if (nav === 'Profile') setScreen('profile');
+    else if (nav === 'Settings') setScreen('settings');
   };
 
   if (!ready) return null;
@@ -109,6 +112,10 @@ export default function App() {
 
   if (screen === 'profile') {
     return <ProfileScreen userName={profile?.name} onNavigate={handleNav} />;
+  }
+
+  if (screen === 'settings') {
+    return <SettingsScreen onNavigate={handleNav} />;
   }
 
   if (screen === 'home') {
