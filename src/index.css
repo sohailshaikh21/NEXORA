@@ -509,3 +509,47 @@ button {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* ================= ELECTRON FRAMELESS WINDOW ================= */
+
+/* Topbar draggable area (frameless window me titlebar ki tarah kaam kare) */
+.an-topbar {
+  -webkit-app-region: drag;
+}
+
+/* Topbar ke andar ke interactive elements clickable rahein */
+.an-topbar .search,
+.an-topbar .bell-wrap,
+.an-topbar .user,
+.an-topbar .win-controls,
+.an-topbar .win-controls button,
+.an-topbar button,
+.an-topbar input,
+.an-topbar svg {
+  -webkit-app-region: no-drag;
+}
+
+/* Aur agar koi aur topbar-like header ho to wo bhi drag ho sake */
+.home-shell header,
+.analytics-page header,
+.chat-page header,
+.profile-page header,
+.settings-page header,
+.reminders-page header {
+  -webkit-app-region: drag;
+}
+
+.home-shell header button,
+.home-shell header input,
+.home-shell header .bell,
+.home-shell header .user,
+.home-shell header .win-controls,
+.home-shell header .win-controls button,
+.home-shell header svg,
+.analytics-page header button,
+.analytics-page header input,
+.analytics-page header .win-controls,
+.analytics-page header .win-controls button,
+.analytics-page header svg {
+  -webkit-app-region: no-drag;
+}
