@@ -1,8 +1,30 @@
-node_modules
-dist
-dist-electron
-release
+# ============ Node / Vite / Electron ============
+node_modules/
+dist/
+dist-electron/
+release/
 *.log
 .DS_Store
 .env
 .env.local
+
+# ============ Python Backend ============
+backend/.venv/
+backend/data/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ============ Build artifacts ============
+build/
+*.egg-info/
+*.spec
+
+# ============ IDE / OS ============
+.vscode/settings.json
+.idea/
+Thumbs.db
