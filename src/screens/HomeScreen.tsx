@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   Home, BarChart3, Bell, MessageCircle, UserRound, Settings, Search, ChevronDown,
   ChevronRight, Clock3, Coffee, Flame, Star, CalendarDays, Eye, Droplet, Footprints,
@@ -9,20 +9,21 @@ import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip,
   XAxis, YAxis, ReferenceLine,
 } from 'recharts';
+import { api } from '../lib/api';
 import './home.css';
-import './home-polish.css';
 
-const trend = [12, 15, 13, 19, 22, 18, 24, 20, 25, 23, 29, 35].map((v, i) => ({ i, v }));
+const fallbackTrend = [12, 15, 13, 19, 22, 18, 24, 20, 25, 23, 29, 35].map((v, i) => ({ i, v }));
 
-const rhythm = [
+const fallbackRhythm = [
   { t: '9 AM', f: 42, i: 20 }, { t: '10 AM', f: 45, i: 14 }, { t: '11 AM', f: 31, i: 27 },
   { t: '12 PM', f: 37, i: 20 }, { t: '1 PM', f: 46, i: 14 }, { t: '2 PM', f: 42, i: 20 },
   { t: '3 PM', f: 36, i: 27 }, { t: '4 PM', f: 47, i: 16 }, { t: '5 PM', f: 41, i: 23 },
   { t: '6 PM', f: 30, i: 16 },
 ];
 
-type Reminder = { id: number; title: string; detail: string; time: string; kind: string; done?: boolean };
-const initial: Reminder[] = [
+type ReminderRow = { id: number; title: string; detail: string; time: string; kind: string; done?: boolean };
+
+const initialFallback: ReminderRow[] = [
   { id: 1, title: 'Eye Rest', detail: '20-20-20 rule · 2 min', time: '11:30 AM', kind: 'eye' },
   { id: 2, title: 'Hydration', detail: 'Drink water', time: '01:00 PM', kind: 'water' },
   { id: 3, title: 'Movement', detail: 'Take a short walk', time: '03:00 PM', kind: 'move' },
@@ -37,7 +38,7 @@ function Trend({ tone }: { tone: string }) {
   return (
     <div className={'trend ' + tone}>
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={trend}>
+        <AreaChart data={fallbackTrend}>
           <Area type="monotone" dataKey="v" stroke="currentColor" strokeWidth={2.5} fill="none" />
         </AreaChart>
       </ResponsiveContainer>
@@ -78,16 +79,13 @@ function RobotMascot() {
     <svg viewBox="0 0 100 96" fill="none" aria-hidden="true">
       <defs>
         <linearGradient id="rb-body" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset="1" stopColor="#e8dcff" />
+          <stop offset="0" stopColor="#ffffff" /><stop offset="1" stopColor="#e8dcff" />
         </linearGradient>
         <linearGradient id="rb-screen" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#2c1c6e" />
-          <stop offset="1" stopColor="#1a1147" />
+          <stop offset="0" stopColor="#2c1c6e" /><stop offset="1" stopColor="#1a1147" />
         </linearGradient>
         <radialGradient id="rb-eye" cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor="#b6f7ff" />
-          <stop offset="1" stopColor="#56b8ff" />
+          <stop offset="0" stopColor="#b6f7ff" /><stop offset="1" stopColor="#56b8ff" />
         </radialGradient>
       </defs>
       <path d="M50 8v9" stroke="#7a4be8" strokeWidth="3" strokeLinecap="round" />
@@ -101,8 +99,6 @@ function RobotMascot() {
       <rect x="79" y="32" width="7" height="14" rx="3.5" fill="#9a5bff" />
       <rect x="28" y="62" width="44" height="26" rx="13" fill="url(#rb-body)" stroke="#7c4be6" strokeWidth="2.8" />
       <path d="M50 72.5c-1.8-2-5.5-2-5.5 1.3 0 2.3 3 4.2 5.5 6 2.5-1.8 5.5-3.7 5.5-6 0-3.3-3.7-3.3-5.5-1.3Z" fill="#b794f4" />
-      <path d="M72 68c6-2 12-9 13-17" stroke="#7c4be6" strokeWidth="4" strokeLinecap="round" />
-      <circle cx="86" cy="49" r="5.5" fill="#fff" stroke="#7c4be6" strokeWidth="2.5" />
     </svg>
   );
 }
@@ -110,21 +106,13 @@ function RobotMascot() {
 function Avatar() {
   const [imgOk, setImgOk] = useState(true);
   if (imgOk) {
-    return (
-      <img
-        className="avatar-img"
-        src="/avatar-maryam.jpg"
-        alt="Profile"
-        onError={() => setImgOk(false)}
-      />
-    );
+    return <img className="avatar-img" src="/avatar-maryam.jpg" alt="Profile" onError={() => setImgOk(false)} />;
   }
   return (
     <svg className="avatar-svg" viewBox="0 0 64 64" aria-hidden="true">
       <defs>
         <linearGradient id="av-bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#e8d8ff" />
-          <stop offset="1" stopColor="#9f7aea" />
+          <stop offset="0" stopColor="#e8d8ff" /><stop offset="1" stopColor="#9f7aea" />
         </linearGradient>
       </defs>
       <circle cx="32" cy="32" r="32" fill="url(#av-bg)" />
@@ -146,31 +134,117 @@ function getGreeting() {
   return 'Good Evening';
 }
 
+function isoToTime(iso: string | null | undefined) {
+  if (!iso) return '--:--';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '--:--';
+  return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+}
+
+const TYPE_TO_KIND: Record<string, string> = {
+  eye: 'eye',
+  hydration: 'water',
+  movement: 'move',
+  mindful: 'mind',
+};
+
 interface HomeScreenProps {
   userName?: string;
   onNavigate?: (screen: string) => void;
 }
 
 export default function HomeScreen({ userName, onNavigate }: HomeScreenProps) {
-  const displayName = userName?.trim() || 'Maryam';
+  const displayName = userName?.trim() || 'there';
 
   const [active, setActive] = useState('Home');
   const [dark, setDark] = useState(false);
   const [query, setQuery] = useState('');
-  const [items, setItems] = useState(initial);
+  const [items, setItems] = useState<ReminderRow[]>(initialFallback);
   const [message, setMessage] = useState('');
   const [chat, setChat] = useState<string[]>([]);
   const [done, setDone] = useState(false);
   const [snoozed, setSnoozed] = useState(false);
   const [notice, setNotice] = useState(false);
 
+  const [dash, setDash] = useState<any>(null);
+  const [nextNudge, setNextNudge] = useState<any>(null);
+
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      try {
+        const data = await api.get('/api/dashboard/home');
+        if (!alive) return;
+        setDash(data);
+        setNextNudge(data?.next_nudge || null);
+        setDone(false);
+        setSnoozed(false);
+        if (Array.isArray(data?.upcoming_reminders)) {
+          setItems(
+            data.upcoming_reminders.map((r: any) => ({
+              id: r.id,
+              title: r.label,
+              detail: r.detail || '',
+              time: isoToTime(r.next_due),
+              kind: TYPE_TO_KIND[r.type] || 'mind',
+            }))
+          );
+        }
+      } catch {
+        // fallback stays
+      }
+    };
+    load();
+    const id = setInterval(load, 8000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, []);
+
   const visible = useMemo(
     () => items.filter((x) => (x.title + ' ' + x.detail).toLowerCase().includes(query.toLowerCase())),
     [items, query]
   );
 
-  const send = () => {
-    if (message.trim()) { setChat([...chat, message.trim()]); setMessage(''); }
+  const rhythmData = dash?.work_rhythm?.length ? dash.work_rhythm : fallbackRhythm;
+  const screenLabel = dash?.metrics?.screen_time_label || '0m';
+  const adherencePct = dash?.metrics?.break_adherence_pct ?? 0;
+  const streakDays = dash?.metrics?.focus_streak_days ?? 0;
+  const wellnessScore = dash?.metrics?.wellness_score ?? 0;
+  const stateLabel = dash?.current_state?.label || 'Focus';
+
+  const send = async () => {
+    const text = message.trim();
+    if (!text) return;
+    setChat((prev) => [...prev, text]);
+    setMessage('');
+    try {
+      const res = await api.post('/api/chat/send', { message: text });
+      if (res?.assistant_message) setChat((prev) => [...prev, res.assistant_message]);
+    } catch {
+      setChat((prev) => [...prev, 'Backend se connect nahi ho paya.']);
+    }
+  };
+
+  const respondNudge = async (status: 'done' | 'snoozed' | 'dismissed') => {
+    const id = nextNudge?.id;
+    if (!id) {
+      if (status === 'snoozed') setSnoozed(true);
+      else setDone(true);
+      return;
+    }
+    try {
+      await api.post(`/api/nudges/${id}/respond`, { status, snooze_min: status === 'snoozed' ? 10 : 0 });
+      if (status === 'snoozed') setSnoozed(true);
+      else setDone(true);
+      const fresh = await api.get('/api/dashboard/home');
+      setDash(fresh);
+      setNextNudge(fresh?.next_nudge || null);
+    } catch {
+      if (status === 'snoozed') setSnoozed(true);
+      else setDone(true);
+    }
   };
 
   const handleNav = (name: string) => {
@@ -220,11 +294,7 @@ export default function HomeScreen({ userName, onNavigate }: HomeScreenProps) {
         <header>
           <label className="search">
             <Search />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search anything...  (Ctrl + K)"
-            />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search anything...  (Ctrl + K)" />
           </label>
           <div className="header-actions">
             <button className="bell" onClick={() => setNotice(!notice)}><Bell /><b>2</b></button>
@@ -255,10 +325,10 @@ export default function HomeScreen({ userName, onNavigate }: HomeScreenProps) {
         </div>
 
         <div className="metrics">
-          <Metric title="Screen Time Today" value="5h 20m" change="↓ 12%" icon={<Clock3 />} tone="purple" />
-          <Metric title="Break Adherence" value="78%" change="↑ 8%" icon={<Coffee />} tone="teal" />
-          <Metric title="Focus Streak" value="6 Days" icon={<Flame />} tone="orange" bars />
-          <Metric title="Wellness Score" value="92 / 100" icon={<Star />} tone="blue" />
+          <Metric title="Screen Time Today" value={screenLabel} change="↓ 12%" icon={<Clock3 />} tone="purple" />
+          <Metric title="Break Adherence" value={`${adherencePct}%`} change="↑ 8%" icon={<Coffee />} tone="teal" />
+          <Metric title="Focus Streak" value={`${streakDays} Days`} icon={<Flame />} tone="orange" bars />
+          <Metric title="Wellness Score" value={`${wellnessScore} / 100`} icon={<Star />} tone="blue" />
         </div>
 
         <div className="middle">
@@ -270,15 +340,10 @@ export default function HomeScreen({ userName, onNavigate }: HomeScreenProps) {
             <div className="legend"><span>● Focus</span><span>● Idle</span></div>
             <div className="chart">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={rhythm} barGap={3} margin={{ top: 22, right: 4, left: 4, bottom: 0 }}>
+                <BarChart data={rhythmData} barGap={3} margin={{ top: 22, right: 4, left: 4, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(70,50,150,.15)" />
                   <XAxis dataKey="t" tick={{ fontSize: 11, fill: 'var(--ink)' }} />
-                  <YAxis
-                    domain={[0, 60]}
-                    ticks={[0, 15, 30, 45, 60]}
-                    tick={{ fontSize: 11, fill: 'var(--ink)' }}
-                    label={{ value: 'Time (minutes)', angle: -90, position: 'insideLeft', style: { fontSize: 10, fill: '#11165f' } }}
-                  />
+                  <YAxis domain={[0, 60]} ticks={[0, 15, 30, 45, 60]} tick={{ fontSize: 11, fill: 'var(--ink)' }} />
                   <Tooltip />
                   <ReferenceLine x="11 AM" stroke="#6b52c9" strokeDasharray="4 4" label={{ value: 'Break', position: 'top', fill: '#3c2e86', fontSize: 10 }} />
                   <ReferenceLine x="1 PM" stroke="#6b52c9" strokeDasharray="4 4" label={{ value: 'Break', position: 'top', fill: '#3c2e86', fontSize: 10 }} />
@@ -293,13 +358,19 @@ export default function HomeScreen({ userName, onNavigate }: HomeScreenProps) {
           <section className="glass state">
             <div className="heading">
               <h2><UserRound />Current Work State</h2>
-              <span className="status">● Focus</span>
+              <span className="status">● {stateLabel}</span>
             </div>
             <div className="state-content">
               <div className="laptop"><Laptop /></div>
               <div>
-                <h3>Focus</h3>
-                <p>Nudges paused during meetings (Google Calendar synced).</p>
+                <h3>{stateLabel}</h3>
+                <p>
+                  {stateLabel === 'Meeting'
+                    ? 'Nudges paused while you are in a meeting.'
+                    : stateLabel === 'Idle'
+                    ? 'You seem away. Nudges paused until you return.'
+                    : 'Nudges paused during meetings (Google Calendar synced).'}
+                </p>
               </div>
             </div>
             <div className="statebar"><i /><i /><i /></div>
@@ -314,7 +385,10 @@ export default function HomeScreen({ userName, onNavigate }: HomeScreenProps) {
             {visible.map((r) => (
               <div className={'reminder ' + (r.done ? 'completed' : '')} key={r.id}>
                 <span className={'rem-icon ' + r.kind}><RIcon kind={r.kind} /></span>
-                <div><b>{r.title}</b><small>{r.detail}</small></div>
+                <div className="rem-text">
+                  <b>{r.title}</b>
+                  <small>{r.detail}</small>
+                </div>
                 <time>{r.time}</time>
                 <button
                   className="round"
@@ -361,16 +435,16 @@ export default function HomeScreen({ userName, onNavigate }: HomeScreenProps) {
                 <div className="nudge-body">
                   <span><GlassWater /></span>
                   <div>
-                    <h3>Hydration</h3>
-                    <p>You haven't logged water in 2 hours.</p>
+                    <h3>{nextNudge?.title || 'Hydration'}</h3>
+                    <p>{nextNudge?.reason || "You haven't logged water in 2 hours."}</p>
                   </div>
                 </div>
                 <div className="actions">
-                  <button className="primary" onClick={() => { setDone(true); setSnoozed(false); }}>Done</button>
-                  <button onClick={() => setSnoozed(true)}>
+                  <button className="primary" onClick={() => respondNudge('done')}>Done</button>
+                  <button onClick={() => respondNudge('snoozed')}>
                     {snoozed ? 'Snoozed 10 min' : 'Snooze 10 min'}
                   </button>
-                  <button onClick={() => setDone(true)}>Dismiss</button>
+                  <button onClick={() => respondNudge('dismissed')}>Dismiss</button>
                 </div>
               </>
             )}
@@ -389,7 +463,7 @@ export default function HomeScreen({ userName, onNavigate }: HomeScreenProps) {
               </div>
             </div>
             <div className="stats">
-              <div><Trophy /><b>6</b><small>Streak</small></div>
+              <div><Trophy /><b>{streakDays}</b><small>Streak</small></div>
               <div><Star /><b>850</b><small>Points</small></div>
               <div><ShieldCheck /><b>3</b><small>Badges</small></div>
             </div>
