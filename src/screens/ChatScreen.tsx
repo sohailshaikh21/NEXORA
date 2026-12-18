@@ -1,19 +1,11 @@
-import { useState, useRef, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Search, Bell, ChevronDown, Home, ChartNoAxesColumn, BellRing, MessageCircle,
   UserRound, Settings, ShieldCheck, Moon, Minus, Square, X, Plus, Send, Clock3,
   Coffee, Target, Lightbulb, Wrench, LockKeyhole, Info, Flower2, Smile, Check,
 } from 'lucide-react';
+import { api } from '../lib/api';
 import './chat.css';
-
-const chats = [
-  { title: 'Feeling stressed', date: 'Today', time: '10:24 AM' },
-  { title: 'Need focus tips', date: 'Yesterday', time: '09:17 PM' },
-  { title: 'Eye strain help', date: 'Mon', time: '08:32 PM' },
-  { title: 'Sleep and breaks', date: 'Sun', time: '07:45 PM' },
-];
-
-const DISTRESS = /(stress|anxious|anxiety|overwhelm|sad|hopeless|panic|depress|cry|drained|burnt out|burnout|worthless|alone|lonely)/i;
 
 function Lotus() {
   return (
@@ -87,16 +79,13 @@ function Robot({ size = 44 }: { size?: number }) {
     <svg width={size} height={size} viewBox="0 0 100 96" fill="none" aria-hidden="true">
       <defs>
         <linearGradient id="rb-chat-body" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset="1" stopColor="#e8dcff" />
+          <stop offset="0" stopColor="#ffffff" /><stop offset="1" stopColor="#e8dcff" />
         </linearGradient>
         <linearGradient id="rb-chat-screen" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#2c1c6e" />
-          <stop offset="1" stopColor="#1a1147" />
+          <stop offset="0" stopColor="#2c1c6e" /><stop offset="1" stopColor="#1a1147" />
         </linearGradient>
         <radialGradient id="rb-chat-eye" cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor="#b6f7ff" />
-          <stop offset="1" stopColor="#56b8ff" />
+          <stop offset="0" stopColor="#b6f7ff" /><stop offset="1" stopColor="#56b8ff" />
         </radialGradient>
       </defs>
       <path d="M50 8v9" stroke="#7a4be8" strokeWidth="3" strokeLinecap="round" />
@@ -145,35 +134,11 @@ function nowTime() {
   return new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 }
 
-function replyFor(text: string): { text: string; chips?: string[] } {
-  if (DISTRESS.test(text)) {
-    return {
-      text: 'Thank you for sharing. If this feeling continues, please consider talking to a professional or someone you trust. I am here with a short breathing exercise whenever you are ready.',
-      chips: ['Breathing exercise', 'Find support resources'],
-    };
-  }
-  if (/focus|distract/i.test(text)) {
-    return {
-      text: 'Try a 25-minute focus block with notifications muted. I can remind you to take a short break afterward.',
-      chips: ['Start 5-min break', 'Set a reminder'],
-    };
-  }
-  if (/eye/i.test(text)) {
-    return {
-      text: 'Try the 20-20-20 rule: every 20 minutes, look 20 feet away for 20 seconds. Shall I add an eye-rest reminder?',
-      chips: ['Set a reminder', 'Take a break'],
-    };
-  }
-  if (/tired|energy|low/i.test(text)) {
-    return {
-      text: 'Low energy often improves with a short walk, some water, and a few deep breaths. Want to try a 2-minute breathing exercise?',
-      chips: ['Breathing exercise', 'Take a break'],
-    };
-  }
-  return {
-    text: 'I hear you. Based on your day, a short break and a glass of water could help. Want to set a quick reminder?',
-    chips: ['Set a reminder', 'Take a break'],
-  };
+function fmtFromIso(iso?: string | null) {
+  if (!iso) return nowTime();
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return nowTime();
+  return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 }
 
 interface ChatProps {
@@ -187,6 +152,8 @@ export default function ChatScreen({ onNavigate }: ChatProps) {
   const [input, setInput] = useState('');
   const [search, setSearch] = useState('');
   const [chatQuery, setChatQuery] = useState('');
+  const [insights, setInsights] = useState<any>(null);
+  const [sending, setSending] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const navItems = [
@@ -198,30 +165,96 @@ export default function ChatScreen({ onNavigate }: ChatProps) {
     [Settings, 'Settings'],
   ] as const;
 
+  const chats = [
+    { title: 'Feeling stressed', date: 'Today', time: '10:24 AM' },
+    { title: 'Need focus tips', date: 'Yesterday', time: '09:17 PM' },
+    { title: 'Eye strain help', date: 'Mon', time: '08:32 PM' },
+    { title: 'Sleep and breaks', date: 'Sun', time: '07:45 PM' },
+  ];
+
+  // Load history + insights
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const [hist, ins] = await Promise.all([
+          api.get('/api/chat/history?conversation=default&limit=100'),
+          api.get('/api/chat/insights'),
+        ]);
+        if (ins) setInsights(ins);
+        if (hist?.messages?.length) {
+          setMessages(
+            hist.messages.map((m: any) => ({
+              id: m.id,
+              side: m.role === 'user' ? 'user' : 'assistant',
+              text: m.content,
+              time: fmtFromIso(m.created_at),
+            }))
+          );
+        }
+      } catch {
+        // backend off — keep initial demo messages
+      }
+    };
+    load();
+    const id = setInterval(load, 20000);
+    return () => clearInterval(id);
+  }, []);
+
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [messages]);
 
-  const sendMessage = (text?: string) => {
+  const sendMessage = async (text?: string) => {
     const clean = (text ?? input).trim();
-    if (!clean) return;
-    const time = nowTime();
-    const userMsg: ChatMsg = { id: Date.now(), side: 'user', text: clean, time };
-    const reply = replyFor(clean);
-    const botMsg: ChatMsg = {
-      id: Date.now() + 1,
-      side: 'assistant',
-      text: reply.text,
-      time,
-      chips: reply.chips,
-    };
-    setMessages((prev) => [...prev, userMsg, botMsg]);
+    if (!clean || sending) return;
     setInput('');
+    setSending(true);
+    const time = nowTime();
+    setMessages((prev) => [...prev, { id: Date.now(), side: 'user', text: clean, time }]);
+
+    try {
+      const res = await api.post('/api/chat/send', {
+        message: clean,
+        conversation: 'default',
+      });
+      if (res?.assistant_message) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: Date.now() + 1,
+            side: 'assistant',
+            text: res.assistant_message,
+            time: nowTime(),
+            chips: res.action_chips || [],
+          },
+        ]);
+      }
+      try {
+        const ins = await api.get('/api/chat/insights');
+        setInsights(ins);
+      } catch {}
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: Date.now() + 2,
+          side: 'assistant',
+          text: 'Backend se connect nahi ho paya. Kya backend chal raha hai?',
+          time: nowTime(),
+        },
+      ]);
+    } finally {
+      setSending(false);
+    }
   };
 
-  const newChat = () => {
+  const newChat = async () => {
+    try {
+      await api.del('/api/chat/history?conversation=default');
+    } catch {}
+    setSelected('New chat');
     setMessages([
       {
         id: Date.now(),
@@ -231,12 +264,15 @@ export default function ChatScreen({ onNavigate }: ChatProps) {
         chips: ['I feel stressed', 'I need focus', 'Eye strain', 'Low energy'],
       },
     ]);
-    setSelected('New chat');
   };
 
   const filteredChats = chats.filter((c) =>
     c.title.toLowerCase().includes(chatQuery.toLowerCase())
   );
+
+  const screenTime = insights?.screen_time_label || '0m';
+  const breaksLabel = insights?.breaks_label || '0 of 0';
+  const currentState = insights?.current_state || 'Focus';
 
   return (
     <div className={'chat-page ' + (dark ? 'is-dark' : '')}>
@@ -369,7 +405,7 @@ export default function ChatScreen({ onNavigate }: ChatProps) {
                   <div className="msg-content">
                     <div className="bubble">{m.text}</div>
                     <time>{m.time}</time>
-                    {m.chips && (
+                    {m.chips && m.chips.length > 0 && (
                       <div className="msg-chips">
                         {m.chips.map((chip) => (
                           <button key={chip} type="button" onClick={() => sendMessage(chip)}>
@@ -405,8 +441,9 @@ export default function ChatScreen({ onNavigate }: ChatProps) {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Type your message..."
+                disabled={sending}
               />
-              <button type="submit" aria-label="Send message">
+              <button type="submit" aria-label="Send message" disabled={sending}>
                 <Send size={21} fill="#fff" />
               </button>
             </form>
@@ -425,17 +462,17 @@ export default function ChatScreen({ onNavigate }: ChatProps) {
               <div className="insight-row">
                 <span className="ins-ic purple"><Clock3 size={19} strokeWidth={2.4} /></span>
                 <span className="ins-label">Screen time</span>
-                <strong>5h 20m</strong>
+                <strong>{screenTime}</strong>
               </div>
               <div className="insight-row">
                 <span className="ins-ic teal"><Coffee size={19} strokeWidth={2.4} /></span>
                 <span className="ins-label">Breaks taken</span>
-                <strong>7 of 9</strong>
+                <strong>{breaksLabel}</strong>
               </div>
               <div className="insight-row">
                 <span className="ins-ic green"><Target size={19} strokeWidth={2.4} /></span>
                 <span className="ins-label">Current state</span>
-                <strong className="focus-pill">Focus</strong>
+                <strong className="focus-pill">{currentState}</strong>
               </div>
             </section>
 

@@ -11,6 +11,7 @@ import ProfileScreen from './screens/ProfileScreen';
 import SettingsScreen from './screens/SettingsScreen';
 import NudgePopup from './screens/NudgePopup';
 import NotificationsScreen from './screens/NotificationsScreen';
+import { api } from './lib/api';
 
 type Screen =
   | 'welcome'
@@ -26,12 +27,19 @@ type Screen =
   | 'nudge'
   | 'notifications';
 
+function to24h(s: string): string {
+  const m = s.trim().match(/^(\d{1,2})\s*(AM|PM)$/i);
+  if (!m) return s;
+  let h = Number(m[1]) % 12;
+  if (m[2].toUpperCase() === 'PM') h += 12;
+  return String(h).padStart(2, '0') + ':00';
+}
+
 export default function App() {
   const [screen, setScreen] = useState<Screen>('welcome');
   const [profile, setProfile] = useState<SetupData | null>(null);
   const [ready, setReady] = useState(false);
 
-  // Preview routes + onboarding check
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const preview = params.get('preview');
@@ -60,7 +68,7 @@ export default function App() {
     setReady(true);
   }, []);
 
-  // Electron window controls (frameless window ke liye)
+  // Electron window controls
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
@@ -69,11 +77,11 @@ export default function App() {
       const parent = btn.parentElement as HTMLElement | null;
       if (!parent) return;
       const idx = Array.from(parent.children).indexOf(btn);
-      const api = (window as any).nexora;
-      if (!api) return;
-      if (idx === 0) api.minimize();
-      else if (idx === 1) api.maximize();
-      else if (idx === 2) api.close();
+      const apiWin = (window as any).nexora;
+      if (!apiWin) return;
+      if (idx === 0) apiWin.minimize();
+      else if (idx === 1) apiWin.maximize();
+      else if (idx === 2) apiWin.close();
     };
     document.addEventListener('click', onClick);
     return () => document.removeEventListener('click', onClick);
@@ -88,6 +96,14 @@ export default function App() {
       'nexora_consent',
       JSON.stringify({ ...data, agreedAt: Date.now() })
     );
+    api
+      .put('/api/settings', {
+        consent_track_apps: data.trackAppCategory,
+        consent_calendar: data.calendarSync,
+        consent_blink: data.blinkDetection,
+        consent_version: '1',
+      })
+      .catch(() => {});
     setScreen('setup');
   };
 
@@ -95,6 +111,18 @@ export default function App() {
     setProfile(data);
     localStorage.setItem('nexora_profile', JSON.stringify(data));
     localStorage.setItem('nexora_onboarding_done', 'true');
+    api
+      .put('/api/settings', {
+        name: data.name || 'there',
+        work_start: to24h(data.workStart),
+        work_end: to24h(data.workEnd),
+        work_days: (data.workDays || []).join(','),
+        nudge_frequency: String(data.nudgeFrequency || 'medium').toLowerCase(),
+        calendar_connected: !!data.calendarConnected,
+        pin_enabled: !!data.pinEnabled,
+        onboarding_done: true,
+      })
+      .catch(() => {});
     setScreen(data.pinEnabled && data.pin ? 'lock' : 'home');
   };
 

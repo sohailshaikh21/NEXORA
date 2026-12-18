@@ -1,15 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Droplet, Eye, PersonStanding, Heart, X, Clock3 } from 'lucide-react';
+import { api } from '../lib/api';
 import './nudge.css';
 
 type NudgeKind = 'hydration' | 'eye' | 'movement' | 'mindful';
-
-interface NudgeData {
-  kind: NudgeKind;
-  title: string;
-  reason: string;
-  time?: string;
-}
 
 const NUDGES: Record<NudgeKind, { icon: any; tone: string; label: string }> = {
   hydration: { icon: Droplet, tone: 'blue', label: 'Hydration' },
@@ -18,24 +12,50 @@ const NUDGES: Record<NudgeKind, { icon: any; tone: string; label: string }> = {
   mindful: { icon: Heart, tone: 'pink', label: 'Mindful Check-in' },
 };
 
-interface NudgePopupProps {
-  data?: NudgeData;
-  onDone?: () => void;
-  onSnooze?: (minutes: number) => void;
-  onDismiss?: () => void;
-  onClose?: () => void;
-}
+const TYPE_MAP: Record<string, NudgeKind> = {
+  eye: 'eye',
+  hydration: 'hydration',
+  movement: 'movement',
+  mindful: 'mindful',
+};
 
-export default function NudgePopup({
-  data = { kind: 'hydration', title: 'Hydration', reason: "You haven't logged water in 2 hours." },
-  onDone,
-  onSnooze,
-  onDismiss,
-  onClose,
-}: NudgePopupProps) {
+export default function NudgePopup({ onClose }: { onClose?: () => void }) {
   const [state, setState] = useState<'idle' | 'done' | 'snoozed' | 'dismissed'>('idle');
-  const meta = NUDGES[data.kind];
+  const [nudge, setNudge] = useState<any>(null);
+  const [kind, setKind] = useState<NudgeKind>('hydration');
+  const [title, setTitle] = useState('Hydration');
+  const [reason, setReason] = useState("You haven't logged water in 2 hours.");
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await api.get('/api/nudges/next');
+        const n = res?.nudge;
+        if (n) {
+          setNudge(n);
+          setKind(TYPE_MAP[n.type] || 'hydration');
+          setTitle(n.label || 'Hydration');
+          setReason(n.detail || "You haven't logged water in 2 hours.");
+        }
+      } catch {}
+    };
+    load();
+  }, []);
+
+  const meta = NUDGES[kind];
   const Icon = meta.icon;
+
+  const respond = async (status: 'done' | 'snoozed' | 'dismissed') => {
+    setState(status);
+    const id = nudge?.id;
+    if (!id) return;
+    try {
+      await api.post(`/api/nudges/${id}/respond`, {
+        status,
+        snooze_min: status === 'snoozed' ? 10 : 0,
+      });
+    } catch {}
+  };
 
   if (state !== 'idle') {
     return (
@@ -72,24 +92,15 @@ export default function NudgePopup({
           </div>
           <div className="nudge-text">
             <span className="nudge-kicker">{meta.label}</span>
-            <h2>{data.title}</h2>
-            <p>{data.reason}</p>
-            {data.time && (
-              <div className="nudge-time"><Clock3 size={13} /> {data.time}</div>
-            )}
+            <h2>{title}</h2>
+            <p>{reason}</p>
           </div>
         </div>
 
         <div className="nudge-actions">
-          <button type="button" className="nudge-btn primary" onClick={() => { setState('done'); onDone?.(); }}>
-            Done
-          </button>
-          <button type="button" className="nudge-btn" onClick={() => { setState('snoozed'); onSnooze?.(10); }}>
-            Snooze 10 min
-          </button>
-          <button type="button" className="nudge-btn" onClick={() => { setState('dismissed'); onDismiss?.(); }}>
-            Dismiss
-          </button>
+          <button type="button" className="nudge-btn primary" onClick={() => respond('done')}>Done</button>
+          <button type="button" className="nudge-btn" onClick={() => respond('snoozed')}>Snooze 10 min</button>
+          <button type="button" className="nudge-btn" onClick={() => respond('dismissed')}>Dismiss</button>
         </div>
       </div>
     </div>

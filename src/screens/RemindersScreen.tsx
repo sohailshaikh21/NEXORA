@@ -1,46 +1,60 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  Search, Bell, ChevronDown, Home, ChartNoAxesColumn, BellRing, MessageCircle,
-  UserRound, Settings, ShieldCheck, Moon, Minus, Square, X, Plus, ArrowRight,
-  Eye, Droplet, PersonStanding, Heart, Pencil, SlidersHorizontal, Activity,
-  CalendarDays, History, Zap, Brain, Check, Clock3,
+  Home, ChartNoAxesColumn, BellRing, MessageCircle, UserRound, Settings,
+  Search, ChevronDown, Minus, Square, X, Plus, ArrowRight, Eye, Droplet,
+  PersonStanding, Heart, Pencil, SlidersHorizontal, Activity, CalendarDays,
+  History, Zap, Brain, Clock3, ShieldCheck, Moon,
 } from 'lucide-react';
 import { AreaChart, Area, ResponsiveContainer } from 'recharts';
+import { api } from '../lib/api';
 import './reminders.css';
 
-interface ReminderItem {
-  id: number;
-  icon: any;
-  tone: string;
-  title: string;
-  detail: string;
-  time: string;
-  repeat: string;
-  enabled: boolean;
+const TYPE_META: Record<string, { icon: any; tone: string; label: string }> = {
+  eye: { icon: Eye, tone: 'violet', label: 'Eye Rest' },
+  hydration: { icon: Droplet, tone: 'blue', label: 'Hydration' },
+  movement: { icon: PersonStanding, tone: 'mint', label: 'Movement' },
+  mindful: { icon: Heart, tone: 'pink', label: 'Mindful Check-in' },
+};
+
+const RULE_LABEL: Record<string, string> = {
+  every_60_min: 'Every 1 hour',
+  every_90_min: 'Every 90 min',
+  every_120_min: 'Every 2 hours',
+  daily: 'Daily',
+};
+
+const RULES = [
+  { value: 'every_60_min', label: 'Every 1 hour' },
+  { value: 'every_90_min', label: 'Every 90 min' },
+  { value: 'every_120_min', label: 'Every 2 hours' },
+  { value: 'daily', label: 'Daily' },
+];
+
+const TYPES = [
+  { value: 'eye', label: 'Eye Rest' },
+  { value: 'hydration', label: 'Hydration' },
+  { value: 'movement', label: 'Movement' },
+  { value: 'mindful', label: 'Mindful Check-in' },
+];
+
+function fmtTime(input?: string | null): string {
+  if (!input) return '--:--';
+  if (/^\d{2}:\d{2}$/.test(input)) {
+    const [hh, mm] = input.split(':').map(Number);
+    const ampm = hh < 12 ? 'AM' : 'PM';
+    const h = hh % 12 || 12;
+    return `${h}:${String(mm).padStart(2, '0')} ${ampm}`;
+  }
+  const d = new Date(input);
+  return isNaN(d.getTime()) ? '--:--' : d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 }
-
-const initialReminders: ReminderItem[] = [
-  { id: 1, icon: Eye, tone: 'violet', title: 'Eye Rest', detail: '20-20-20 rule · 2 min', time: '11:30 AM', repeat: 'Every 1 hour', enabled: true },
-  { id: 2, icon: Droplet, tone: 'blue', title: 'Hydration', detail: 'Drink water', time: '01:00 PM', repeat: 'Every 2 hours', enabled: true },
-  { id: 3, icon: PersonStanding, tone: 'mint', title: 'Movement', detail: 'Take a short walk', time: '03:00 PM', repeat: 'Every 90 min', enabled: true },
-  { id: 4, icon: Heart, tone: 'pink', title: 'Mindful Check-in', detail: 'How are you feeling?', time: '05:00 PM', repeat: 'Daily', enabled: true },
-];
-
-const activities = [
-  { icon: Eye, tone: 'violet', title: 'Eye Rest', time: '11:30 AM', status: 'Done', statusTone: 'done' },
-  { icon: Droplet, tone: 'blue', title: 'Hydration', time: '01:00 PM', status: 'Snoozed', statusTone: 'snoozed' },
-  { icon: PersonStanding, tone: 'mint', title: 'Movement', time: '03:00 PM', status: 'Done', statusTone: 'done' },
-  { icon: Heart, tone: 'pink', title: 'Mindful Check-in', time: '05:00 PM', status: 'Dismissed', statusTone: 'dismissed' },
-];
 
 function Lotus() {
   return (
     <svg className="lotus" viewBox="0 0 100 84" aria-hidden="true">
       <defs>
         <linearGradient id="petal-rem" x1="0" y1="0" x2="1" y2="1">
-          <stop stopColor="#d7b8ff" />
-          <stop offset="0.5" stopColor="#9a5bff" />
-          <stop offset="1" stopColor="#5423d4" />
+          <stop stopColor="#d7b8ff" /><stop offset=".5" stopColor="#9a5bff" /><stop offset="1" stopColor="#5423d4" />
         </linearGradient>
       </defs>
       <path d="M50 4C31 25 37 49 50 66C63 49 69 25 50 4Z" fill="url(#petal-rem)" />
@@ -54,58 +68,31 @@ function Lotus() {
 }
 
 function Avatar() {
+  const [ok, setOk] = useState(true);
+  if (ok) return <img className="avatar" src="/avatar-maryam.jpg" alt="Profile" onError={() => setOk(false)} />;
   return (
     <svg viewBox="0 0 80 80" className="avatar" aria-label="Profile">
-      <defs>
-        <clipPath id="avclip-rem"><circle cx="40" cy="40" r="39" /></clipPath>
-        <linearGradient id="skin-rem" x2="0" y2="1">
-          <stop stopColor="#f6c7a9" /><stop offset="1" stopColor="#d98f70" />
-        </linearGradient>
-      </defs>
-      <g clipPath="url(#avclip-rem)">
+      <defs><clipPath id="avc-rem"><circle cx="40" cy="40" r="39" /></clipPath></defs>
+      <g clipPath="url(#avc-rem)">
         <rect width="80" height="80" fill="#e6d9f4" />
         <path d="M10 80Q10 52 40 50Q70 52 70 80" fill="#29375c" />
-        <path d="M18 31Q14 3 41 5Q68 7 63 39L59 55H21Z" fill="#2b1c21" />
-        <ellipse cx="40" cy="35" rx="19" ry="24" fill="url(#skin-rem)" />
-        <path d="M21 32Q21 7 43 9Q61 10 61 31Q49 22 37 23Q29 29 21 32" fill="#2b1c21" />
+        <circle cx="40" cy="34" r="16" fill="#f6c7a9" />
+        <path d="M22 34Q20 8 40 6Q62 8 60 34Q50 22 38 24Q28 28 22 34" fill="#2b1c21" />
         <path d="M31 37h5m9 0h5" stroke="#3a2530" strokeWidth="2" strokeLinecap="round" />
         <path d="M36 48q4 4 9 0" fill="none" stroke="#a64f53" strokeWidth="2" strokeLinecap="round" />
-        <path d="M28 60l12 12 12-12" fill="#f5f1f8" />
       </g>
     </svg>
   );
 }
 
-function Switch({ on, onToggle, label }: { on: boolean; onToggle: () => void; label: string }) {
-  return (
-    <button
-      type="button"
-      className={'rm-toggle ' + (on ? 'on' : '')}
-      aria-label={label}
-      aria-pressed={on}
-      onClick={onToggle}
-    >
-      <span />
-    </button>
-  );
-}
-
 function Spark({ variant, tone }: { variant: number; tone: string }) {
-  const dataSets = [
-    [16, 19, 17, 24, 20, 28, 32, 26, 38],
-    [18, 24, 22, 30, 26, 35, 31, 42, 46],
-    [15, 18, 22, 19, 27, 24, 32, 29, 37],
-  ];
-  const colors: Record<string, string> = {
-    purple: '#8146e9',
-    green: '#22b886',
-    blue: '#3b82f6',
-  };
-  const d = dataSets[variant % dataSets.length].map((v, i) => ({ i, v }));
+  const sets = [[16,19,17,24,20,28,32,26,38],[18,24,22,30,26,35,31,42,46],[15,18,22,19,27,24,32,29,37]];
+  const colors: Record<string, string> = { purple: '#8146e9', green: '#22b886', blue: '#3b82f6' };
+  const data = sets[variant % 3].map((v, i) => ({ i, v }));
   return (
     <div className="rm-spark">
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={d} margin={{ top: 2, right: 0, left: 0, bottom: 0 }}>
+        <AreaChart data={data} margin={{ top: 2, right: 0, left: 0, bottom: 0 }}>
           <defs>
             <linearGradient id={`rm-sp-${variant}`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={colors[tone]} stopOpacity={0.4} />
@@ -119,262 +106,274 @@ function Spark({ variant, tone }: { variant: number; tone: string }) {
   );
 }
 
-interface RemindersProps {
-  onNavigate?: (screen: string) => void;
+function Switch({ on, onToggle, label }: { on: boolean; onToggle: () => void; label: string }) {
+  return (
+    <button type="button" className={'rm-toggle ' + (on ? 'on' : '')} aria-label={label} aria-pressed={on} onClick={onToggle}>
+      <span />
+    </button>
+  );
 }
 
-export default function RemindersScreen({ onNavigate }: RemindersProps) {
-  const [reminders, setReminders] = useState(initialReminders);
-  const [smart, setSmart] = useState({ meetings: true, rhythm: true, quiet: true });
-  const [nudgeState, setNudgeState] = useState('');
+export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: string) => void }) {
+  const [reminders, setReminders] = useState<any[]>([]);
+  const [recent, setRecent] = useState<any[]>([]);
+  const [settings, setSettings] = useState<any>({});
+  const [dash, setDash] = useState<any>(null);
   const [dark, setDark] = useState(false);
+  const [search, setSearch] = useState('');
+  const [toast, setToast] = useState('');
+  const [modal, setModal] = useState<null | { mode: 'add' } | { mode: 'edit'; id: number }>(null);
+  const [form, setForm] = useState({ type: 'eye', label: '', detail: '', repeat_rule: 'every_60_min', start_time: '09:00' });
 
-  const toggleReminder = (id: number) => {
-    setReminders((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r))
-    );
+  const flash = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 2200); };
+
+  const loadAll = async () => {
+    try {
+      const [r, n, s, d] = await Promise.all([
+        api.get('/api/reminders'),
+        api.get('/api/nudges/recent?limit=8'),
+        api.get('/api/settings'),
+        api.get('/api/dashboard/home'),
+      ]);
+      setReminders(r.reminders || []);
+      setRecent(n.events || []);
+      setSettings(s.settings || {});
+      setDash(d);
+    } catch {}
   };
 
+  useEffect(() => {
+    loadAll();
+    const id = setInterval(loadAll, 15000);
+    return () => clearInterval(id);
+  }, []);
+
   const navItems = [
-    [Home, 'Home'],
-    [ChartNoAxesColumn, 'Analytics'],
-    [BellRing, 'Reminders'],
-    [MessageCircle, 'Chat'],
-    [UserRound, 'Profile'],
-    [Settings, 'Settings'],
+    [Home, 'Home'], [ChartNoAxesColumn, 'Analytics'], [BellRing, 'Reminders'],
+    [MessageCircle, 'Chat'], [UserRound, 'Profile'], [Settings, 'Settings'],
   ] as const;
+
+  const toggleReminder = async (r: any) => {
+    try { await api.patch(`/api/reminders/${r.id}`, { enabled: !r.enabled }); await loadAll(); }
+    catch { flash('Could not update reminder'); }
+  };
+
+  const saveSetting = async (patch: Record<string, any>) => {
+    try { await api.put('/api/settings', patch); setSettings((s: any) => ({ ...s, ...patch })); }
+    catch { flash('Could not save setting'); }
+  };
+
+  const respondNudge = async (status: 'done' | 'snoozed' | 'dismissed') => {
+    const id = dash?.next_nudge?.id;
+    if (!id) { flash('No pending nudge'); return; }
+    try {
+      await api.post(`/api/nudges/${id}/respond`, { status, snooze_min: status === 'snoozed' ? 10 : 0 });
+      flash(status === 'done' ? 'Nudge completed' : status === 'snoozed' ? 'Snoozed for 10 min' : 'Nudge dismissed');
+      await loadAll();
+    } catch { flash('Nudge response failed'); }
+  };
+
+  const openAdd = () => {
+    setForm({ type: 'eye', label: 'New reminder', detail: '', repeat_rule: 'every_60_min', start_time: '09:00' });
+    setModal({ mode: 'add' });
+  };
+
+  const openEdit = (r: any) => {
+    setForm({ type: r.type, label: r.label, detail: r.detail || '', repeat_rule: r.repeat_rule, start_time: r.start_time });
+    setModal({ mode: 'edit', id: r.id });
+  };
+
+  const saveModal = async () => {
+    if (!form.label.trim()) { flash('Label is required'); return; }
+    try {
+      if (modal?.mode === 'add') {
+        await api.post('/api/reminders', { ...form, enabled: true });
+        flash('Reminder added');
+      } else if (modal?.mode === 'edit') {
+        await api.patch(`/api/reminders/${modal.id}`, {
+          label: form.label, detail: form.detail, repeat_rule: form.repeat_rule, start_time: form.start_time,
+        });
+        flash('Reminder updated');
+      }
+      setModal(null);
+      await loadAll();
+    } catch { flash('Save failed'); }
+  };
+
+  const deleteModal = async () => {
+    if (modal?.mode !== 'edit') return;
+    try { await api.del(`/api/reminders/${modal.id}`); flash('Reminder deleted'); setModal(null); await loadAll(); }
+    catch { flash('Delete failed'); }
+  };
+
+  const activeCount = reminders.filter((r) => r.enabled).length;
+  const nudgesAccepted = dash?.metrics?.break_adherence_pct ?? 0;
+  const todayIso = dash?.day || new Date().toISOString().slice(0, 10);
+  const snoozedToday = recent.filter((e) => e.status === 'snoozed' && (e.responded_at || '').slice(0, 10) === todayIso).length;
+  const quietOn = !!(settings.quiet_start && settings.quiet_end);
+  const nextNudge = dash?.next_nudge || null;
 
   return (
     <div className={'reminders-page ' + (dark ? 'is-dark' : '')}>
-      {/* SIDEBAR */}
+      <style>{`
+        .rm-toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#2c1c6e;color:#fff;padding:8px 16px;border-radius:999px;font:700 12px 'Nunito Sans',sans-serif;z-index:200;box-shadow:0 8px 20px rgba(20,10,60,.3)}
+        .rm-overlay{position:fixed;inset:0;background:rgba(30,15,80,.38);backdrop-filter:blur(4px);display:grid;place-items:center;z-index:150}
+        .rm-modal{width:380px;background:#fff;border-radius:18px;padding:20px;color:#11165f;box-shadow:0 20px 50px rgba(20,10,60,.35)}
+        .rm-modal h3{margin:0 0 12px;font-size:18px;font-weight:800}
+        .rm-modal label{display:block;font-size:12px;font-weight:700;margin-bottom:8px}
+        .rm-modal input,.rm-modal select{width:100%;margin-top:4px;height:34px;border-radius:10px;border:1px solid #c7b5f3;padding:0 10px;font-size:12.5px;color:#11165f}
+        .rm-modal-actions{display:flex;gap:8px;margin-top:16px;justify-content:flex-end}
+        .rm-btn{height:34px;padding:0 14px;border-radius:999px;font-size:12px;font-weight:800;cursor:pointer;border:1.5px solid #8a63e6;background:#fff;color:#11165f}
+        .rm-btn-primary{border:0;padding:0 16px;background:linear-gradient(100deg,#7436e9,#5123cb);color:#fff;box-shadow:0 4px 10px rgba(80,40,200,.3)}
+        .rm-btn-danger{border:1.5px solid #f3a4b0;background:#ffe9ed;color:#e22b48;margin-right:auto}
+        .rm-empty{padding:14px;text-align:center;opacity:.7;font-size:12px}
+      `}</style>
+
       <aside className="sidebar">
         <div className="mac-dots"><i /><i /><i /></div>
-        <div className="brand">
-          <Lotus />
-          <b>NEXORA</b>
-          <span>Breathe - Focus - Thrive</span>
-        </div>
+        <div className="brand"><Lotus /><b>NEXORA</b><span>Breathe - Focus - Thrive</span></div>
         <nav>
           {navItems.map(([I, n]) => (
-            <div
-              key={n}
-              className={'navitem ' + (n === 'Reminders' ? 'active' : '')}
-              onClick={() => onNavigate?.(n)}
-              role="button"
-              tabIndex={0}
-            >
-              <I size={20} strokeWidth={2.3} />
-              <span>{n}</span>
-              {n === 'Reminders' && <em>2</em>}
+            <div key={n} className={'navitem ' + (n === 'Reminders' ? 'active' : '')} onClick={() => onNavigate?.(n)} role="button" tabIndex={0}>
+              <I size={22} strokeWidth={2.4} /><span>{n}</span>{n === 'Reminders' && <em>2</em>}
             </div>
           ))}
         </nav>
         <div className="privacy">
-          <div className="privacy-shield"><ShieldCheck size={18} color="#fff" strokeWidth={2.6} /></div>
-          <div>
-            <b>Data stays on this device - encrypted</b>
-            <p>No keystrokes or screenshots recorded.</p>
-          </div>
+          <div className="privacy-shield"><ShieldCheck size={19} color="#fff" strokeWidth={2.6} /></div>
+          <div><b>Data stays on this device - encrypted</b><p>No keystrokes or screenshots recorded.</p></div>
         </div>
         <button className="dark-toggle" type="button" onClick={() => setDark(!dark)}>
-          <Moon size={18} color="#ffe26a" fill="#ffe26a" />
-          <span>Dark Mode</span>
-          <i />
+          <Moon size={19} color="#ffe26a" fill="#ffe26a" /><span>Dark Mode</span><i />
         </button>
       </aside>
 
-      {/* MAIN */}
       <main className="main">
         <div className="an-topbar">
-          <div className="search">
-            <Search size={18} />
-            <span>Search anything...  (Ctrl + K)</span>
-          </div>
+          <div className="search"><Search size={19} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search anything...  (Ctrl + K)" /></div>
           <div className="topright">
-            <div className="bell-wrap">
-              <Bell size={22} />
-              <b className="badge">2</b>
-            </div>
-            <Avatar />
-            <ChevronDown size={17} />
+            <div className="bell-wrap"><BellRing size={23} /><b className="badge">2</b></div>
+            <Avatar /><ChevronDown size={18} />
             <div className="win-controls" aria-hidden="true">
-              <button type="button" tabIndex={-1}><Minus size={13} /></button>
-              <button type="button" tabIndex={-1}><Square size={11} /></button>
-              <button type="button" tabIndex={-1}><X size={13} /></button>
+              <button type="button" tabIndex={-1}><Minus size={14} /></button>
+              <button type="button" tabIndex={-1}><Square size={12} /></button>
+              <button type="button" tabIndex={-1}><X size={14} /></button>
             </div>
           </div>
         </div>
 
         <div className="rm-header-row">
-          <div className="heading">
-            <h1>Reminders</h1>
-            <p>Smart nudges that adapt to your work rhythm</p>
-          </div>
-          <button type="button" className="add-reminder-btn">
-            <Plus size={18} /> Add Reminder
-          </button>
+          <div className="heading"><h1>Reminders</h1><p>Smart nudges that adapt to your work rhythm</p></div>
+          <button type="button" className="add-reminder-btn" onClick={openAdd}><Plus size={18} /> Add Reminder</button>
         </div>
 
-        {/* 3 Metrics */}
         <div className="rm-metrics">
-          <section className="glass rm-metric">
-            <div className="rm-metric-icon violet"><CalendarDays size={25} /></div>
-            <div className="rm-metric-text">
-              <span>Active Reminders</span>
-              <strong>4</strong>
-            </div>
-            <Spark variant={0} tone="purple" />
-          </section>
-
-          <section className="glass rm-metric">
-            <div className="rm-metric-icon mint"><Check size={25} /></div>
-            <div className="rm-metric-text">
-              <span>Nudges Accepted</span>
-              <strong>64%</strong>
-            </div>
-            <Spark variant={1} tone="green" />
-          </section>
-
-          <section className="glass rm-metric">
-            <div className="rm-metric-icon blue"><Clock3 size={25} /></div>
-            <div className="rm-metric-text">
-              <span>Snoozed Today</span>
-              <strong>2</strong>
-            </div>
-            <Spark variant={2} tone="blue" />
-          </section>
+          <section className="glass rm-metric"><div className="rm-metric-icon violet"><CalendarDays size={25} /></div><div className="rm-metric-text"><span>Active Reminders</span><strong>{activeCount}</strong></div><Spark variant={0} tone="purple" /></section>
+          <section className="glass rm-metric"><div className="rm-metric-icon mint"><Clock3 size={25} /></div><div className="rm-metric-text"><span>Nudges Accepted</span><strong>{nudgesAccepted}%</strong></div><Spark variant={1} tone="green" /></section>
+          <section className="glass rm-metric"><div className="rm-metric-icon blue"><BellRing size={25} /></div><div className="rm-metric-text"><span>Snoozed Today</span><strong>{snoozedToday}</strong></div><Spark variant={2} tone="blue" /></section>
         </div>
 
-        {/* GRID */}
         <div className="rm-grid">
-          {/* My Reminders */}
           <section className="glass rm-panel my-reminders">
-            <header>
-              <div><Bell size={20} color="#7431df" /><b>My Reminders</b></div>
-              <button type="button">View All <ArrowRight size={14} /></button>
-            </header>
+            <header><div><BellRing size={20} color="#7431df" /><b>My Reminders</b></div><button type="button">View All <ArrowRight size={14} /></button></header>
             <div className="rm-list">
               {reminders.map((r) => {
-                const Icon = r.icon;
+                const meta = TYPE_META[r.type] || TYPE_META.mindful;
+                const Icon = meta.icon;
                 return (
                   <div className="rm-row" key={r.id}>
-                    <span className={'rm-ic ' + r.tone}>
-                      <Icon size={20} fill="currentColor" strokeWidth={1.8} />
-                    </span>
-                    <div className="rm-name">
-                      <b>{r.title}</b>
-                      <span>{r.detail}</span>
-                    </div>
-                    <span className="rm-time">{r.time}</span>
-                    <span className="rm-repeat">{r.repeat}</span>
-                    <Switch
-                      on={r.enabled}
-                      onToggle={() => toggleReminder(r.id)}
-                      label={`Toggle ${r.title}`}
-                    />
-                    <button type="button" className="rm-edit" aria-label={`Edit ${r.title}`}>
-                      <Pencil size={15} />
-                    </button>
+                    <span className={'rm-ic ' + meta.tone}><Icon size={20} fill={r.type === 'movement' ? 'none' : 'currentColor'} strokeWidth={1.8} /></span>
+                    <div className="rm-name"><b>{r.label}</b><span>{r.detail}</span></div>
+                    <span className="rm-time">{fmtTime(r.next_due || r.start_time)}</span>
+                    <span className="rm-repeat">{RULE_LABEL[r.repeat_rule] || r.repeat_rule}</span>
+                    <Switch on={!!r.enabled} onToggle={() => toggleReminder(r)} label={`Toggle ${r.label}`} />
+                    <button type="button" className="rm-edit" aria-label={`Edit ${r.label}`} onClick={() => openEdit(r)}><Pencil size={15} /></button>
                   </div>
                 );
               })}
+              {reminders.length === 0 && <div className="rm-empty">No reminders yet. Click “Add Reminder”.</div>}
             </div>
           </section>
 
-          {/* Smart Timing */}
           <section className="glass rm-panel smart-timing">
-            <header>
-              <div><SlidersHorizontal size={20} color="#7431df" /><b>Smart Timing</b></div>
-            </header>
+            <header><div><SlidersHorizontal size={20} color="#7431df" /><b>Smart Timing</b></div></header>
             <p className="rm-sub">Adaptive scheduling to fit your routine.</p>
-
             <div className="rm-smart-rows">
-              <div className="rm-setting">
-                <CalendarDays size={20} color="#6d34e0" />
-                <div className="rm-setting-label">
-                  Pause during meetings
-                  <small>(Google Calendar synced)</small>
-                </div>
-                <Switch
-                  on={smart.meetings}
-                  onToggle={() => setSmart((s) => ({ ...s, meetings: !s.meetings }))}
-                  label="Pause during meetings"
-                />
-              </div>
-
-              <div className="rm-setting">
-                <Activity size={20} color="#6d34e0" />
-                <div className="rm-setting-label">Adapt timing to my work rhythm</div>
-                <Switch
-                  on={smart.rhythm}
-                  onToggle={() => setSmart((s) => ({ ...s, rhythm: !s.rhythm }))}
-                  label="Adapt timing"
-                />
-              </div>
-
-              <div className="rm-setting">
-                <Moon size={20} color="#6d34e0" />
-                <div className="rm-setting-label">Quiet hours 7 PM - 9 AM</div>
-                <Switch
-                  on={smart.quiet}
-                  onToggle={() => setSmart((s) => ({ ...s, quiet: !s.quiet }))}
-                  label="Quiet hours"
-                />
-              </div>
+              <div className="rm-setting"><CalendarDays size={20} color="#6d34e0" /><div className="rm-setting-label">Pause during meetings<small>(Google Calendar synced)</small></div><Switch on={!!settings.pause_in_meetings} onToggle={() => saveSetting({ pause_in_meetings: !settings.pause_in_meetings })} label="Pause during meetings" /></div>
+              <div className="rm-setting"><Activity size={20} color="#6d34e0" /><div className="rm-setting-label">Adapt timing to my work rhythm</div><Switch on={!!settings.smart_timing} onToggle={() => saveSetting({ smart_timing: !settings.smart_timing })} label="Adapt timing" /></div>
+              <div className="rm-setting"><Moon size={20} color="#6d34e0" /><div className="rm-setting-label">Quiet hours 7 PM - 9 AM</div><Switch on={quietOn} onToggle={() => saveSetting(quietOn ? { quiet_start: '', quiet_end: '' } : { quiet_start: '19:00', quiet_end: '09:00' })} label="Quiet hours" /></div>
             </div>
-
-            <div className="rm-learning">
-              <Brain size={16} color="#6d34e0" />
-              <span>NEXORA learns from Done / Snooze / Dismiss.</span>
-            </div>
+            <div className="rm-learning"><Brain size={16} color="#6d34e0" /><span>NEXORA learns from Done / Snooze / Dismiss.</span></div>
           </section>
 
-          {/* Recent Activity */}
           <section className="glass rm-panel recent-activity">
-            <header>
-              <div><History size={20} color="#7431df" /><b>Recent Activity</b></div>
-              <button type="button">View All <ArrowRight size={14} /></button>
-            </header>
+            <header><div><History size={20} color="#7431df" /><b>Recent Activity</b></div><button type="button">View All <ArrowRight size={14} /></button></header>
             <div className="rm-activity-list">
-              {activities.map((a) => {
-                const Icon = a.icon;
+              {recent.map((a) => {
+                const meta = TYPE_META[a.type] || TYPE_META.mindful;
+                const Icon = meta.icon;
+                const label = a.label || meta.label;
+                const statusLabel = a.status === 'done' ? 'Done' : a.status === 'snoozed' ? 'Snoozed' : 'Dismissed';
                 return (
-                  <div className="rm-act-row" key={a.title}>
-                    <span className={'rm-ic-sm ' + a.tone}>
-                      <Icon size={16} fill="currentColor" />
-                    </span>
-                    <b>{a.title} · {a.time}</b>
-                    <span className={'rm-status ' + a.statusTone}>{a.status}</span>
+                  <div className="rm-act-row" key={a.id}>
+                    <span className={'rm-ic-sm ' + meta.tone}><Icon size={16} fill={a.type === 'movement' ? 'none' : 'currentColor'} /></span>
+                    <b>{label} · {fmtTime(a.responded_at)}</b>
+                    <span className={'rm-status ' + a.status}>{statusLabel}</span>
                   </div>
                 );
               })}
+              {recent.length === 0 && <div className="rm-empty">No recent activity yet.</div>}
             </div>
           </section>
 
-          {/* Nudge Preview */}
           <section className="glass rm-panel nudge-preview">
-            <header>
-              <div><Zap size={20} color="#f2bb18" fill="#f2bb18" /><b>Nudge Preview</b></div>
-            </header>
-
+            <header><div><Zap size={20} color="#f2bb18" fill="#f2bb18" /><b>Nudge Preview</b></div></header>
             <div className="rm-nudge-box">
               <span className="rm-water-ic"><Droplet size={32} fill="#4d9df5" color="#4d9df5" /></span>
-              <div>
-                <h3>Hydration</h3>
-                <p>You haven't logged water in 2 hours.</p>
-              </div>
+              <div><h3>{nextNudge?.title || 'No upcoming nudge'}</h3><p>{nextNudge?.reason || 'Nothing scheduled right now.'}</p></div>
             </div>
-
             <div className="rm-nudge-actions">
-              <button type="button" className="primary" onClick={() => setNudgeState('Done')}>Done</button>
-              <button type="button" onClick={() => setNudgeState('Snoozed for 10 min')}>Snooze 10 min</button>
-              <button type="button" onClick={() => setNudgeState('Dismissed')}>Dismiss</button>
+              <button type="button" className="primary" onClick={() => respondNudge('done')}>Done</button>
+              <button type="button" onClick={() => respondNudge('snoozed')}>Snooze 10 min</button>
+              <button type="button" onClick={() => respondNudge('dismissed')}>Dismiss</button>
             </div>
-
-            {nudgeState && <div className="rm-feedback">{nudgeState}</div>}
           </section>
         </div>
       </main>
+
+      {toast && <div className="rm-toast">{toast}</div>}
+
+      {modal && (
+        <div className="rm-overlay">
+          <div className="rm-modal">
+            <h3>{modal.mode === 'add' ? 'Add Reminder' : 'Edit Reminder'}</h3>
+            <label>Type
+              <select disabled={modal.mode === 'edit'} value={form.type} onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}>
+                {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+              </select>
+            </label>
+            <label>Label
+              <input value={form.label} onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))} />
+            </label>
+            <label>Detail
+              <input value={form.detail} onChange={(e) => setForm((f) => ({ ...f, detail: e.target.value }))} />
+            </label>
+            <label>Repeat
+              <select value={form.repeat_rule} onChange={(e) => setForm((f) => ({ ...f, repeat_rule: e.target.value }))}>
+                {RULES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+              </select>
+            </label>
+            <label>Start time
+              <input type="time" value={form.start_time} onChange={(e) => setForm((f) => ({ ...f, start_time: e.target.value }))} />
+            </label>
+            <div className="rm-modal-actions">
+              {modal.mode === 'edit' && <button type="button" className="rm-btn rm-btn-danger" onClick={deleteModal}>Delete</button>}
+              <button type="button" className="rm-btn" onClick={() => setModal(null)}>Cancel</button>
+              <button type="button" className="rm-btn rm-btn-primary" onClick={saveModal}>Save</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
