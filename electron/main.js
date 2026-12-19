@@ -17,6 +17,20 @@ let backendProc = null;
 let backendStartedByUs = false;
 const BACKEND_URL = 'http://127.0.0.1:8765';
 
+function httpGetJson(url, timeout = 1500) {
+  return new Promise((resolve, reject) => {
+    const req = http.get(url, { timeout }, (res) => {
+      let data = '';
+      res.on('data', (chunk) => { data += chunk; });
+      res.on('end', () => {
+        try { resolve(JSON.parse(data)); } catch { resolve(null); }
+      });
+    });
+    req.on('error', reject);
+    req.on('timeout', () => { req.destroy(); reject(new Error('timeout')); });
+  });
+}
+
 function isBackendUp(timeout = 800) {
   return new Promise((resolve) => {
     const req = http.get(`${BACKEND_URL}/api/health`, { timeout }, (res) => {
@@ -41,22 +55,16 @@ function waitForBackend(maxMs = 10000) {
 }
 
 function resolveBackendCmd() {
-  // 1) Local .venv Python (dev + production local dono me priority)
   const backendDir = path.join(__dirname, '..', 'backend');
   const venvPy = path.join(backendDir, '.venv', 'Scripts', 'python.exe');
   const runPy = path.join(backendDir, 'run.py');
-
   if (fs.existsSync(venvPy) && fs.existsSync(runPy)) {
     return { cmd: venvPy, args: ['run.py'], cwd: backendDir };
   }
-
-  // 2) Packaged exe (agar .venv na ho aur exe bundled ho)
   const prodExe = path.join(process.resourcesPath || '', 'backend', 'nexora-backend.exe');
   if (fs.existsSync(prodExe)) {
     return { cmd: prodExe, args: [], cwd: path.dirname(prodExe) };
   }
-
-  // 3) Fallback: system python
   return { cmd: 'python', args: ['run.py'], cwd: backendDir };
 }
 
@@ -73,12 +81,7 @@ async function startBackend() {
       windowsHide: true,
       detached: process.platform !== 'win32',
       stdio: 'ignore',
-      env: {
-        ...process.env,
-        PYTHONUNBUFFERED: '1',
-        // Dev me uvicorn reload ON, production me OFF (single process => clean stop)
-        NEXORA_RELOAD: isDev ? '1' : '0',
-      },
+      env: { ...process.env, PYTHONUNBUFFERED: '1', NEXORA_RELOAD: isDev ? '1' : '0' },
     });
     backendStartedByUs = true;
     backendProc.on('exit', (code) => {
@@ -96,18 +99,9 @@ async function startBackend() {
 function killProcessTree(pid) {
   if (!pid) return;
   if (process.platform === 'win32') {
-    try {
-      // /T = kill whole process tree (uvicorn workers bhi), /F = force
-      spawn('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true });
-    } catch (e) {
-      console.error('[NEXORA] taskkill failed:', e);
-    }
+    try { spawn('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }); } catch (e) {}
   } else {
-    try {
-      process.kill(-pid, 'SIGTERM');
-    } catch {
-      try { process.kill(pid, 'SIGTERM'); } catch {}
-    }
+    try { process.kill(-pid, 'SIGTERM'); } catch { try { process.kill(pid, 'SIGTERM'); } catch {} }
   }
 }
 
@@ -119,7 +113,7 @@ function stopBackend() {
   backendStartedByUs = false;
 }
 
-/* ---------- Icon (valid PNG, generated in-memory) ---------- */
+/* ---------- Icon (generated PNG) ---------- */
 function crc32(buf) {
   let c;
   const table = crc32.table || (crc32.table = (() => {
@@ -135,7 +129,6 @@ function crc32(buf) {
   for (let i = 0; i < buf.length; i++) crc = table[(crc ^ buf[i]) & 0xff] ^ (crc >>> 8);
   return (crc ^ 0xffffffff) >>> 0;
 }
-
 function chunk(type, data) {
   const len = Buffer.alloc(4);
   len.writeUInt32BE(data.length, 0);
@@ -144,7 +137,6 @@ function chunk(type, data) {
   crcBuf.writeUInt32BE(crc32(Buffer.concat([typeBuf, data])), 0);
   return Buffer.concat([len, typeBuf, data, crcBuf]);
 }
-
 function makePng(size) {
   const cx = size / 2, cy = size / 2, r = size * 0.46;
   const raw = Buffer.alloc((size * 4 + 1) * size);
@@ -175,10 +167,7 @@ function makePng(size) {
   const sig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   return Buffer.concat([sig, chunk('IHDR', ihdr), chunk('IDAT', idat), chunk('IEND', Buffer.alloc(0))]);
 }
-
-function getIcon(size) {
-  return nativeImage.createFromBuffer(makePng(size));
-}
+function getIcon(size) { return nativeImage.createFromBuffer(makePng(size)); }
 
 /* ---------- Main window ---------- */
 function createWindow() {
@@ -201,12 +190,8 @@ function createWindow() {
   mainWindow.once('ready-to-show', () => mainWindow.show());
 
   mainWindow.on('close', (e) => {
-    if (!isQuitting) {
-      e.preventDefault();
-      mainWindow.hide();
-    }
+    if (!isQuitting) { e.preventDefault(); mainWindow.hide(); }
   });
-
   mainWindow.on('closed', () => { mainWindow = null; });
 
   if (isDev) {
@@ -223,9 +208,10 @@ function showMainWindow() {
   mainWindow.focus();
 }
 
-/* ---------- Nudge popup window ---------- */
-function showNudgeWindow() {
+/* ---------- Nudge popup ---------- */
+function showNudgeWindow(fresh = true) {
   if (nudgeWindow && !nudgeWindow.isDestroyed()) {
+    if (fresh) nudgeWindow.webContents.reload();
     nudgeWindow.show();
     nudgeWindow.focus();
     return;
@@ -266,6 +252,31 @@ function showNudgeWindow() {
   }
 }
 
+/* ---------- Auto nudge polling ---------- */
+let nudgePollTimer = null;
+let lastAutoShownKey = '';
+
+function startNudgePolling() {
+  if (nudgePollTimer) clearInterval(nudgePollTimer);
+  nudgePollTimer = setInterval(async () => {
+    try {
+      const res = await httpGetJson(`${BACKEND_URL}/api/nudges/next`);
+      const n = res?.nudge;
+      if (!n || !n.due_now) return;
+      const key = `${n.id}:${n.next_due}`;
+      if (key === lastAutoShownKey) return;
+      lastAutoShownKey = key;
+      console.log('[NEXORA] Auto-showing due nudge:', n.label || n.id);
+      showNudgeWindow(true);
+    } catch {}
+  }, 15000);
+}
+
+function stopNudgePolling() {
+  if (nudgePollTimer) clearInterval(nudgePollTimer);
+  nudgePollTimer = null;
+}
+
 /* ---------- Tray ---------- */
 function createTray() {
   try {
@@ -273,7 +284,7 @@ function createTray() {
     tray.setToolTip('NEXORA — Breathe · Focus · Thrive');
     const menu = Menu.buildFromTemplate([
       { label: 'Open NEXORA', click: () => showMainWindow() },
-      { label: 'Show test nudge', click: () => showNudgeWindow() },
+      { label: 'Show test nudge', click: () => showNudgeWindow(true) },
       { type: 'separator' },
       { label: 'Quit NEXORA', click: () => { isQuitting = true; app.quit(); } },
     ]);
@@ -283,27 +294,22 @@ function createTray() {
     console.log('[NEXORA] Tray created');
   } catch (err) {
     console.error('[NEXORA] Tray failed:', err);
-    setTimeout(() => showNudgeWindow(), 1500);
+    setTimeout(() => showNudgeWindow(true), 1500);
   }
 }
 
 /* ---------- IPC ---------- */
-ipcMain.on('window:minimize', (e) => {
-  BrowserWindow.fromWebContents(e.sender)?.minimize();
-});
+ipcMain.on('window:minimize', (e) => BrowserWindow.fromWebContents(e.sender)?.minimize());
 ipcMain.on('window:maximize', (e) => {
   const w = BrowserWindow.fromWebContents(e.sender);
   if (!w) return;
   w.isMaximized() ? w.unmaximize() : w.maximize();
 });
-ipcMain.on('window:close', (e) => {
-  BrowserWindow.fromWebContents(e.sender)?.close();
-});
-ipcMain.on('nudge:show', () => showNudgeWindow());
+ipcMain.on('window:close', (e) => BrowserWindow.fromWebContents(e.sender)?.close());
+ipcMain.on('nudge:show', () => showNudgeWindow(true));
 
-/* ---------- App lifecycle ---------- */
+/* ---------- Lifecycle ---------- */
 const gotLock = app.requestSingleInstanceLock();
-
 if (!gotLock) {
   console.log('[NEXORA] Another instance is already running — exiting this one.');
   app.quit();
@@ -315,6 +321,7 @@ if (!gotLock) {
     await startBackend();
     createWindow();
     createTray();
+    startNudgePolling();
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -324,6 +331,7 @@ if (!gotLock) {
 
   app.on('before-quit', () => {
     isQuitting = true;
+    stopNudgePolling();
     stopBackend();
   });
 

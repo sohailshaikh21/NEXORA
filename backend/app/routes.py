@@ -1,9 +1,10 @@
-from datetime import datetime, date, timedelta
+from datetime import datetime, date, timedelta, time as dt_time
 from typing import Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from .db import get_conn, get_setting, set_setting
+from .tracker import get_tracker_state
 
 router = APIRouter(prefix="/api")
 
@@ -32,24 +33,45 @@ def _to_str(v) -> str:
 
 
 def compute_next_due(repeat_rule: str, start_time: str, from_dt: Optional[datetime] = None) -> str:
-    """Compute next ISO due datetime from repeat_rule + HH:MM start_time."""
     now = from_dt or datetime.now()
     try:
         hh, mm = [int(x) for x in start_time.split(":")[:2]]
     except Exception:
         hh, mm = 9, 0
-
     base = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
-
     if repeat_rule == "daily":
         if base <= now:
             base += timedelta(days=1)
         return base.isoformat()
-
     interval = RULE_INTERVAL_MIN.get(repeat_rule, 60)
     while base <= now:
         base += timedelta(minutes=interval)
     return base.isoformat()
+
+
+def _in_quiet_hours() -> bool:
+    qs = get_setting("quiet_start", "")
+    qe = get_setting("quiet_end", "")
+    if not qs or not qe:
+        return False
+    try:
+        sh, sm = [int(x) for x in qs.split(":")[:2]]
+        eh, em = [int(x) for x in qe.split(":")[:2]]
+    except Exception:
+        return False
+    now = datetime.now().time()
+    s = dt_time(sh, sm)
+    e = dt_time(eh, em)
+    if s <= e:
+        return s <= now < e
+    return now >= s or now < e
+
+
+def _is_meeting_paused() -> bool:
+    if get_setting("pause_in_meetings", "1") == "0":
+        return False
+    st = get_tracker_state()
+    return st.get("current_category") == "communication"
 
 
 # ---------------- SETTINGS ----------------
@@ -188,9 +210,9 @@ def delete_reminder(rid: int):
         conn.close()
 
 
-# ---------------- NUDGE EVENTS / PREVIEW ----------------
+# ---------------- NUDGES ----------------
 class NudgeRespond(BaseModel):
-    status: str  # done | snoozed | dismissed
+    status: str
     snooze_min: int = 10
 
 
@@ -205,11 +227,22 @@ def respond_nudge(rid: int, body: NudgeRespond):
         now = datetime.now()
         snooze = body.snooze_min if body.status == "snoozed" else 0
 
-        conn.execute(
-            "INSERT INTO nudge_events (reminder_id, type, scheduled_at, responded_at, status, snooze_min) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (rid, d["type"], d.get("next_due") or now.isoformat(), now.isoformat(), body.status, snooze),
-        )
+        pending = conn.execute(
+            "SELECT id FROM nudge_events WHERE reminder_id = ? AND status = 'pending' "
+            "ORDER BY id DESC LIMIT 1",
+            (rid,),
+        ).fetchone()
+        if pending:
+            conn.execute(
+                "UPDATE nudge_events SET responded_at = ?, status = ?, snooze_min = ? WHERE id = ?",
+                (now.isoformat(), body.status, snooze, pending["id"]),
+            )
+        else:
+            conn.execute(
+                "INSERT INTO nudge_events (reminder_id, type, scheduled_at, responded_at, status, snooze_min) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (rid, d["type"], d.get("next_due") or now.isoformat(), now.isoformat(), body.status, snooze),
+            )
 
         if body.status == "snoozed":
             new_due = (now + timedelta(minutes=body.snooze_min)).isoformat()
@@ -231,6 +264,7 @@ def recent_nudges(limit: int = 10):
             "SELECT ne.id, ne.reminder_id, ne.type, ne.scheduled_at, ne.responded_at, ne.status, ne.snooze_min, "
             "r.label, r.detail "
             "FROM nudge_events ne LEFT JOIN reminders r ON r.id = ne.reminder_id "
+            "WHERE ne.status != 'pending' "
             "ORDER BY ne.id DESC LIMIT ?",
             (limit,),
         ).fetchall()
@@ -241,7 +275,6 @@ def recent_nudges(limit: int = 10):
 
 @router.get("/nudges/next")
 def next_nudge():
-    """Return the currently due or nearest upcoming enabled reminder."""
     conn = get_conn()
     try:
         now_iso = datetime.now().isoformat()
@@ -252,7 +285,14 @@ def next_nudge():
         if not row:
             return {"ok": True, "nudge": None}
         d = dict(row)
-        d["due_now"] = bool(d["next_due"] and d["next_due"] <= now_iso)
+        quiet = _in_quiet_hours()
+        meeting = _is_meeting_paused()
+        due = bool(d["next_due"] and d["next_due"] <= now_iso)
+        if due and (quiet or meeting):
+            due = False
+        d["due_now"] = due
+        d["quiet_hours"] = quiet
+        d["meeting_paused"] = meeting
         return {"ok": True, "nudge": d}
     finally:
         conn.close()

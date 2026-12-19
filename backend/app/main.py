@@ -8,6 +8,7 @@ from .tracker import start_tracker, stop_tracker, get_tracker_state
 from .routes import router as api_router
 from .dashboard import router as dashboard_router
 from .chat import router as chat_router
+from .scheduler import start_scheduler, stop_scheduler
 
 
 @asynccontextmanager
@@ -15,9 +16,12 @@ async def lifespan(app: FastAPI):
     init_db()
     ensure_today_row()
     start_tracker()
+    start_scheduler()
     print(f"[NEXORA] DB ready at {DB_PATH}")
     print("[NEXORA] Tracker started")
+    print("[NEXORA] Scheduler started")
     yield
+    stop_scheduler()
     stop_tracker()
     print("[NEXORA] Tracker stopped")
 

@@ -13,10 +13,7 @@ const NUDGES: Record<NudgeKind, { icon: any; tone: string; label: string }> = {
 };
 
 const TYPE_MAP: Record<string, NudgeKind> = {
-  eye: 'eye',
-  hydration: 'hydration',
-  movement: 'movement',
-  mindful: 'mindful',
+  eye: 'eye', hydration: 'hydration', movement: 'movement', mindful: 'mindful',
 };
 
 export default function NudgePopup({ onClose }: { onClose?: () => void }) {
@@ -57,6 +54,15 @@ export default function NudgePopup({ onClose }: { onClose?: () => void }) {
     } catch {}
   };
 
+  const handleClose = async () => {
+    if (state === 'idle' && nudge?.id) {
+      try {
+        await api.post(`/api/nudges/${nudge.id}/respond`, { status: 'dismissed', snooze_min: 0 });
+      } catch {}
+    }
+    onClose?.();
+  };
+
   if (state !== 'idle') {
     return (
       <div className="nudge-popup">
@@ -81,7 +87,7 @@ export default function NudgePopup({ onClose }: { onClose?: () => void }) {
       <div className="nudge-shell">
         <div className="nudge-titlebar">
           <span className="nudge-brand"><span className="nudge-dot" /> NEXORA</span>
-          <button type="button" className="nudge-close" aria-label="Close" onClick={onClose}>
+          <button type="button" className="nudge-close" aria-label="Close" onClick={handleClose}>
             <X size={16} />
           </button>
         </div>
