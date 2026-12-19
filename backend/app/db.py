@@ -1,9 +1,20 @@
 import sqlite3
 import os
+import sys
 from datetime import datetime, date
 
-# Database path: backend/data/nexora.db
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# ================= DB PATH =================
+# Packaged .exe (PyInstaller) me data user ke AppData me save hota hai
+# (kyunki exe ka temp folder delete ho jata hai).
+# Dev mode me: backend/data/nexora.db
+if getattr(sys, "frozen", False):
+    BASE_DIR = os.path.join(
+        os.environ.get("APPDATA") or os.path.expanduser("~"),
+        "NEXORA",
+    )
+else:
+    BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 DATA_DIR = os.path.join(BASE_DIR, "data")
 DB_PATH = os.path.join(DATA_DIR, "nexora.db")
 

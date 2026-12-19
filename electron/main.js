@@ -41,17 +41,22 @@ function waitForBackend(maxMs = 10000) {
 }
 
 function resolveBackendCmd() {
-  // Production: PyInstaller exe bundled in resources/backend/
-  const prodExe = path.join(process.resourcesPath || '', 'backend', 'nexora-backend.exe');
-  if (!isDev && fs.existsSync(prodExe)) {
-    return { cmd: prodExe, args: [], cwd: path.dirname(prodExe) };
-  }
-  // Dev: use project's .venv
+  // 1) Local .venv Python (dev + production local dono me priority)
   const backendDir = path.join(__dirname, '..', 'backend');
   const venvPy = path.join(backendDir, '.venv', 'Scripts', 'python.exe');
-  if (fs.existsSync(venvPy)) {
+  const runPy = path.join(backendDir, 'run.py');
+
+  if (fs.existsSync(venvPy) && fs.existsSync(runPy)) {
     return { cmd: venvPy, args: ['run.py'], cwd: backendDir };
   }
+
+  // 2) Packaged exe (agar .venv na ho aur exe bundled ho)
+  const prodExe = path.join(process.resourcesPath || '', 'backend', 'nexora-backend.exe');
+  if (fs.existsSync(prodExe)) {
+    return { cmd: prodExe, args: [], cwd: path.dirname(prodExe) };
+  }
+
+  // 3) Fallback: system python
   return { cmd: 'python', args: ['run.py'], cwd: backendDir };
 }
 
@@ -66,13 +71,20 @@ async function startBackend() {
     backendProc = spawn(cmd, args, {
       cwd,
       windowsHide: true,
+      detached: process.platform !== 'win32',
       stdio: 'ignore',
-      env: { ...process.env, PYTHONUNBUFFERED: '1' },
+      env: {
+        ...process.env,
+        PYTHONUNBUFFERED: '1',
+        // Dev me uvicorn reload ON, production me OFF (single process => clean stop)
+        NEXORA_RELOAD: isDev ? '1' : '0',
+      },
     });
     backendStartedByUs = true;
     backendProc.on('exit', (code) => {
       console.log('[NEXORA] Backend exited:', code);
       backendProc = null;
+      backendStartedByUs = false;
     });
   } catch (err) {
     console.error('[NEXORA] Backend spawn failed:', err);
@@ -81,15 +93,30 @@ async function startBackend() {
   console.log('[NEXORA] Backend ready:', ok);
 }
 
+function killProcessTree(pid) {
+  if (!pid) return;
+  if (process.platform === 'win32') {
+    try {
+      // /T = kill whole process tree (uvicorn workers bhi), /F = force
+      spawn('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true });
+    } catch (e) {
+      console.error('[NEXORA] taskkill failed:', e);
+    }
+  } else {
+    try {
+      process.kill(-pid, 'SIGTERM');
+    } catch {
+      try { process.kill(pid, 'SIGTERM'); } catch {}
+    }
+  }
+}
+
 function stopBackend() {
   if (!backendProc || !backendStartedByUs) return;
-  try {
-    backendProc.kill();
-    console.log('[NEXORA] Backend stopped');
-  } catch (e) {
-    console.error('[NEXORA] Backend kill failed:', e);
-  }
+  killProcessTree(backendProc.pid);
+  console.log('[NEXORA] Backend stopped');
   backendProc = null;
+  backendStartedByUs = false;
 }
 
 /* ---------- Icon (valid PNG, generated in-memory) ---------- */
