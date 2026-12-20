@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Home, ChartNoAxesColumn, BellRing, MessageCircle, UserRound, Settings,
   Search, ChevronDown, Minus, Square, X, Plus, ArrowRight, Eye, Droplet,
@@ -47,6 +47,15 @@ function fmtTime(input?: string | null): string {
   }
   const d = new Date(input);
   return isNaN(d.getTime()) ? '--:--' : d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+}
+
+// "22:00" -> "10 PM", "09:00" -> "9 AM" (Settings UI jaisa)
+function fmtQuietTime(input?: string | null): string {
+  if (!input) return '--:--';
+  const formatted = fmtTime(input);
+  return formatted.endsWith(':00 AM') || formatted.endsWith(':00 PM')
+    ? formatted.replace(':00', '')
+    : formatted;
 }
 
 function Lotus() {
@@ -125,6 +134,9 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
   const [modal, setModal] = useState<null | { mode: 'add' } | { mode: 'edit'; id: number }>(null);
   const [form, setForm] = useState({ type: 'eye', label: '', detail: '', repeat_rule: 'every_60_min', start_time: '09:00' });
 
+  // Last valid Quiet Hours yaad rakhne ke liye (toggle off/on pe reset na ho)
+  const lastQuietRef = useRef({ start: '19:00', end: '09:00' });
+
   const flash = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 2200); };
 
   const loadAll = async () => {
@@ -137,7 +149,7 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
       ]);
       setReminders(r.reminders || []);
       setRecent(n.events || []);
-      setSettings(s.settings || {});
+      setSettings(s.settings || s || {});
       setDash(d);
     } catch {}
   };
@@ -147,6 +159,16 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
     const id = setInterval(loadAll, 15000);
     return () => clearInterval(id);
   }, []);
+
+  // Settings se aane wale valid Quiet Hours ko ref me save karo
+  useEffect(() => {
+    if (settings.quiet_start && settings.quiet_end) {
+      lastQuietRef.current = {
+        start: settings.quiet_start,
+        end: settings.quiet_end,
+      };
+    }
+  }, [settings.quiet_start, settings.quiet_end]);
 
   const navItems = [
     [Home, 'Home'], [ChartNoAxesColumn, 'Analytics'], [BellRing, 'Reminders'],
@@ -159,8 +181,13 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
   };
 
   const saveSetting = async (patch: Record<string, any>) => {
-    try { await api.put('/api/settings', patch); setSettings((s: any) => ({ ...s, ...patch })); }
-    catch { flash('Could not save setting'); }
+    try {
+      await api.put('/api/settings', patch);
+      setSettings((s: any) => ({ ...s, ...patch }));
+      if (patch.quiet_start && patch.quiet_end) {
+        lastQuietRef.current = { start: patch.quiet_start, end: patch.quiet_end };
+      }
+    } catch { flash('Could not save setting'); }
   };
 
   const respondNudge = async (status: 'done' | 'snoozed' | 'dismissed') => {
@@ -212,6 +239,9 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
   const snoozedToday = recent.filter((e) => e.status === 'snoozed' && (e.responded_at || '').slice(0, 10) === todayIso).length;
   const quietOn = !!(settings.quiet_start && settings.quiet_end);
   const nextNudge = dash?.next_nudge || null;
+
+  const quietStartDisplay = settings.quiet_start || lastQuietRef.current.start || '19:00';
+  const quietEndDisplay = settings.quiet_end || lastQuietRef.current.end || '09:00';
 
   return (
     <div className={'reminders-page ' + (dark ? 'is-dark' : '')}>
@@ -301,7 +331,26 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
             <div className="rm-smart-rows">
               <div className="rm-setting"><CalendarDays size={20} color="#6d34e0" /><div className="rm-setting-label">Pause during meetings<small>(Google Calendar synced)</small></div><Switch on={!!settings.pause_in_meetings} onToggle={() => saveSetting({ pause_in_meetings: !settings.pause_in_meetings })} label="Pause during meetings" /></div>
               <div className="rm-setting"><Activity size={20} color="#6d34e0" /><div className="rm-setting-label">Adapt timing to my work rhythm</div><Switch on={!!settings.smart_timing} onToggle={() => saveSetting({ smart_timing: !settings.smart_timing })} label="Adapt timing" /></div>
-              <div className="rm-setting"><Moon size={20} color="#6d34e0" /><div className="rm-setting-label">Quiet hours 7 PM - 9 AM</div><Switch on={quietOn} onToggle={() => saveSetting(quietOn ? { quiet_start: '', quiet_end: '' } : { quiet_start: '19:00', quiet_end: '09:00' })} label="Quiet hours" /></div>
+              <div className="rm-setting">
+                <Moon size={20} color="#6d34e0" />
+                <div className="rm-setting-label">
+                  Quiet hours {fmtQuietTime(quietStartDisplay)} - {fmtQuietTime(quietEndDisplay)}
+                </div>
+                <Switch
+                  on={quietOn}
+                  onToggle={() =>
+                    saveSetting(
+                      quietOn
+                        ? { quiet_start: '', quiet_end: '' }
+                        : {
+                            quiet_start: lastQuietRef.current.start || '19:00',
+                            quiet_end: lastQuietRef.current.end || '09:00',
+                          }
+                    )
+                  }
+                  label="Quiet hours"
+                />
+              </div>
             </div>
             <div className="rm-learning"><Brain size={16} color="#6d34e0" /><span>NEXORA learns from Done / Snooze / Dismiss.</span></div>
           </section>
