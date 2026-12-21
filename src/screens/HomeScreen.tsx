@@ -106,7 +106,7 @@ function RobotMascot() {
 function Avatar() {
   const [imgOk, setImgOk] = useState(true);
   if (imgOk) {
-    return <img className="avatar-img" src="/avatar-maryam.jpg" alt="Profile" onError={() => setImgOk(false)} />;
+    return <img className="avatar-img" src={`${import.meta.env.BASE_URL}avatar-maryam.jpg`} alt="Profile" onError={() => setImgOk(false)} />;
   }
   return (
     <svg className="avatar-svg" viewBox="0 0 64 64" aria-hidden="true">

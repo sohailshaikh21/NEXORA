@@ -33,7 +33,7 @@ function Avatar({ className = 'avatar' }: { className?: string }) {
     return (
       <img
         className={className}
-        src="/avatar-maryam.jpg"
+        src={`${import.meta.env.BASE_URL}avatar-maryam.jpg`}
         alt="Maryam"
         onError={() => setImgOk(false)}
       />

@@ -33,7 +33,7 @@ function Avatar({ className = 'avatar' }: { className?: string }) {
     return (
       <img
         className={className}
-        src="/avatar-maryam.jpg"
+        src={`${import.meta.env.BASE_URL}avatar-maryam.jpg`}
         alt="Profile"
         onError={() => setImgOk(false)}
       />
@@ -66,7 +66,7 @@ function Robot({ size = 44 }: { size?: number }) {
   if (imgOk) {
     return (
       <img
-        src="/assistant-robot.png"
+        src={`${import.meta.env.BASE_URL}assistant-robot.png`}
         alt="NEXORA Assistant"
         width={size}
         height={size}

@@ -78,7 +78,7 @@ function Lotus() {
 
 function Avatar() {
   const [ok, setOk] = useState(true);
-  if (ok) return <img className="avatar" src="/avatar-maryam.jpg" alt="Profile" onError={() => setOk(false)} />;
+  if (ok) return <img className="avatar" src={`${import.meta.env.BASE_URL}avatar-maryam.jpg`} alt="Profile" onError={() => setOk(false)} />;
   return (
     <svg viewBox="0 0 80 80" className="avatar" aria-label="Profile">
       <defs><clipPath id="avc-rem"><circle cx="40" cy="40" r="39" /></clipPath></defs>
