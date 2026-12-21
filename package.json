@@ -2,13 +2,17 @@
   "name": "nexora",
   "version": "0.1.0",
   "private": true,
+  "description": "NEXORA — Breathe · Focus · Thrive",
+  "author": "sohailshaikh21",
   "main": "electron/main.js",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "electron:dev": "concurrently -k \"npm:dev\" \"wait-on tcp:5173 && cross-env NODE_ENV=development electron .\"",
-    "electron:build": "vite build && electron ."
+    "electron:build": "vite build && electron .",
+    "electron:pack": "vite build && electron-builder --win --dir",
+    "electron:dist": "vite build && electron-builder --win"
   },
   "dependencies": {
     "@fontsource/nunito-sans": "^5.1.0",
@@ -25,10 +29,40 @@
     "concurrently": "^8.2.2",
     "cross-env": "^7.0.3",
     "electron": "^31.7.7",
+    "electron-builder": "^24.13.3",
     "postcss": "^8.4.41",
     "tailwindcss": "^3.4.10",
     "typescript": "^5.5.4",
     "vite": "^5.4.2",
     "wait-on": "^7.2.0"
+  },
+  "build": {
+    "appId": "com.nexora.app",
+    "productName": "NEXORA",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "backend",
+        "to": "backend",
+        "filter": [
+          "run.py",
+          "requirements.txt",
+          "app/**/*",
+          "python/**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    }
   }
 }

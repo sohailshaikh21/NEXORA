@@ -1,9 +1,8 @@
+process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true';
 const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, screen } = require('electron');
 const path = require('path');
 const zlib = require('zlib');
-const fs = require('fs');
 const http = require('http');
-const { spawn } = require('child_process');
 
 const isDev = process.env.NODE_ENV === 'development';
 
@@ -13,9 +12,7 @@ let tray = null;
 let isQuitting = false;
 
 /* ---------- Backend process management ---------- */
-let backendProc = null;
-let backendStartedByUs = false;
-const BACKEND_URL = 'http://127.0.0.1:8765';
+const { BACKEND_URL, startBackend, stopBackend } = require('./backend');
 
 function httpGetJson(url, timeout = 1500) {
   return new Promise((resolve, reject) => {
@@ -29,88 +26,6 @@ function httpGetJson(url, timeout = 1500) {
     req.on('error', reject);
     req.on('timeout', () => { req.destroy(); reject(new Error('timeout')); });
   });
-}
-
-function isBackendUp(timeout = 800) {
-  return new Promise((resolve) => {
-    const req = http.get(`${BACKEND_URL}/api/health`, { timeout }, (res) => {
-      res.on('data', () => {});
-      res.on('end', () => resolve(res.statusCode === 200));
-    });
-    req.on('error', () => resolve(false));
-    req.on('timeout', () => { req.destroy(); resolve(false); });
-  });
-}
-
-function waitForBackend(maxMs = 10000) {
-  return new Promise((resolve) => {
-    const start = Date.now();
-    const tick = async () => {
-      if (await isBackendUp()) return resolve(true);
-      if (Date.now() - start > maxMs) return resolve(false);
-      setTimeout(tick, 350);
-    };
-    tick();
-  });
-}
-
-function resolveBackendCmd() {
-  const backendDir = path.join(__dirname, '..', 'backend');
-  const venvPy = path.join(backendDir, '.venv', 'Scripts', 'python.exe');
-  const runPy = path.join(backendDir, 'run.py');
-  if (fs.existsSync(venvPy) && fs.existsSync(runPy)) {
-    return { cmd: venvPy, args: ['run.py'], cwd: backendDir };
-  }
-  const prodExe = path.join(process.resourcesPath || '', 'backend', 'nexora-backend.exe');
-  if (fs.existsSync(prodExe)) {
-    return { cmd: prodExe, args: [], cwd: path.dirname(prodExe) };
-  }
-  return { cmd: 'python', args: ['run.py'], cwd: backendDir };
-}
-
-async function startBackend() {
-  if (await isBackendUp()) {
-    console.log('[NEXORA] Backend already running — reusing existing instance');
-    return;
-  }
-  const { cmd, args, cwd } = resolveBackendCmd();
-  console.log('[NEXORA] Starting backend:', cmd);
-  try {
-    backendProc = spawn(cmd, args, {
-      cwd,
-      windowsHide: true,
-      detached: process.platform !== 'win32',
-      stdio: 'ignore',
-      env: { ...process.env, PYTHONUNBUFFERED: '1', NEXORA_RELOAD: isDev ? '1' : '0' },
-    });
-    backendStartedByUs = true;
-    backendProc.on('exit', (code) => {
-      console.log('[NEXORA] Backend exited:', code);
-      backendProc = null;
-      backendStartedByUs = false;
-    });
-  } catch (err) {
-    console.error('[NEXORA] Backend spawn failed:', err);
-  }
-  const ok = await waitForBackend(12000);
-  console.log('[NEXORA] Backend ready:', ok);
-}
-
-function killProcessTree(pid) {
-  if (!pid) return;
-  if (process.platform === 'win32') {
-    try { spawn('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }); } catch (e) {}
-  } else {
-    try { process.kill(-pid, 'SIGTERM'); } catch { try { process.kill(pid, 'SIGTERM'); } catch {} }
-  }
-}
-
-function stopBackend() {
-  if (!backendProc || !backendStartedByUs) return;
-  killProcessTree(backendProc.pid);
-  console.log('[NEXORA] Backend stopped');
-  backendProc = null;
-  backendStartedByUs = false;
 }
 
 /* ---------- Icon (generated PNG) ---------- */
@@ -318,7 +233,7 @@ if (!gotLock) {
 
   app.whenReady().then(async () => {
     app.setAppUserModelId('com.nexora.app');
-    await startBackend();
+    await startBackend({ isDev, app });
     createWindow();
     createTray();
     startNudgePolling();

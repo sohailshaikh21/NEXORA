@@ -11,6 +11,7 @@ release/
 # ============ Python Backend ============
 backend/.venv/
 backend/data/
+backend/python/
 __pycache__/
 *.pyc
 *.pyo

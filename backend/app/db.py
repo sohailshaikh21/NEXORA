@@ -4,10 +4,13 @@ import sys
 from datetime import datetime, date
 
 # ================= DB PATH =================
-# Packaged .exe (PyInstaller) me data user ke AppData me save hota hai
-# (kyunki exe ka temp folder delete ho jata hai).
-# Dev mode me: backend/data/nexora.db
-if getattr(sys, "frozen", False):
+# Electron packaged mode me NEXORA_DATA_DIR (= userData) bhejta hai, taaki
+# DB install dir ke bahar, writable jagah likhi jaye.
+# Fallback: PyInstaller exe -> AppData\NEXORA, warna dev me backend/data.
+env_data_dir = os.environ.get("NEXORA_DATA_DIR")
+if env_data_dir:
+    BASE_DIR = env_data_dir
+elif getattr(sys, "frozen", False):
     BASE_DIR = os.path.join(
         os.environ.get("APPDATA") or os.path.expanduser("~"),
         "NEXORA",
