@@ -12,6 +12,8 @@ release/
 backend/.venv/
 backend/data/
 backend/python/
+backend/build/
+backend/dist/
 __pycache__/
 *.pyc
 *.pyo

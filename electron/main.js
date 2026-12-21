@@ -1,5 +1,5 @@
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true';
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, screen, dialog } = require('electron');
 const path = require('path');
 const zlib = require('zlib');
 const http = require('http');
@@ -233,7 +233,27 @@ if (!gotLock) {
 
   app.whenReady().then(async () => {
     app.setAppUserModelId('com.nexora.app');
-    await startBackend({ isDev, app });
+    let started;
+    try {
+      started = await startBackend({ isDev, app });
+    } catch (err) {
+      dialog.showErrorBox(
+        'NEXORA',
+        `The local service could not start.\n\n${err.message}`,
+      );
+      isQuitting = true;
+      app.quit();
+      return;
+    }
+    if (!started.ready) {
+      dialog.showErrorBox(
+        'NEXORA',
+        'The local service did not respond on http://127.0.0.1:8765/api/health, so the app cannot open. Details are in backend.log in the NEXORA app data folder.',
+      );
+      isQuitting = true;
+      app.quit();
+      return;
+    }
     createWindow();
     createTray();
     startNudgePolling();

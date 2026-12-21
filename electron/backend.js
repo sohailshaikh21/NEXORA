@@ -40,7 +40,7 @@ function healthCheck(timeout = 800) {
   });
 }
 
-async function waitForBackend(maxMs = 20000) {
+async function waitForBackend(maxMs = 45000) {
   const start = Date.now();
   while (Date.now() - start < maxMs) {
     if (await healthCheck()) return true;
@@ -178,6 +178,16 @@ function resolvePackagedLaunch(app) {
   };
 }
 
+function openBackendLog(logPath) {
+  try {
+    fs.mkdirSync(path.dirname(logPath), { recursive: true });
+    return fs.createWriteStream(logPath, { flags: 'a' });
+  } catch (err) {
+    console.error('[NEXORA] Could not open backend log:', err.message);
+    return null;
+  }
+}
+
 async function startBackend({ isDev, app }) {
   if (await healthCheck()) {
     console.log('[NEXORA] Backend already running — reusing existing instance');
@@ -185,32 +195,51 @@ async function startBackend({ isDev, app }) {
   }
 
   const plan = isDev ? resolveDevLaunch() : resolvePackagedLaunch(app);
+  const logPath = path.join(app.getPath('userData'), 'backend.log');
+  const logStream = openBackendLog(logPath);
   console.log(`[NEXORA] Starting backend via ${plan.source}: ${plan.cmd}`);
+  if (logStream) {
+    logStream.write(
+      `\n[${new Date().toISOString()}] starting via ${plan.source}\n${plan.cmd} ${plan.args.join(' ')}\n`,
+    );
+  }
 
   backendProc = spawn(plan.cmd, plan.args, {
     cwd: plan.cwd,
     windowsHide: true,
-    stdio: 'ignore',
+    stdio: ['ignore', 'pipe', 'pipe'],
     env: plan.env,
     detached: process.platform !== 'win32',
   });
   backendStartedByUs = true;
 
+  const writeLog = (chunk) => {
+    if (logStream) logStream.write(chunk);
+  };
+  backendProc.stdout.on('data', writeLog);
+  backendProc.stderr.on('data', writeLog);
+
   backendProc.on('error', (err) => {
     console.error('[NEXORA] Backend spawn failed:', err.message);
+    if (logStream) logStream.write(`spawn error: ${err.message}\n`);
     backendProc = null;
     backendStartedByUs = false;
   });
 
   backendProc.on('exit', (code) => {
     console.log('[NEXORA] Backend exited with code', code);
+    if (logStream) {
+      logStream.write(`\n[${new Date().toISOString()}] exited ${code}\n`);
+      logStream.end();
+    }
     backendProc = null;
     backendStartedByUs = false;
   });
 
-  const ready = await waitForBackend();
-  console.log('[NEXORA] Backend ready:', ready);
-  return { reused: false, ready };
+  const ready = await waitForBackend(isDev ? 20000 : 45000);
+  console.log('[NEXORA] Backend ready:', ready, 'log:', logPath);
+  if (!ready) stopBackend();
+  return { reused: false, ready, logPath };
 }
 
 function killProcessTree(pid) {

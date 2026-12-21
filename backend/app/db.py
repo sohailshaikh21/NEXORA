@@ -4,9 +4,9 @@ import sys
 from datetime import datetime, date
 
 # ================= DB PATH =================
-# Electron packaged mode me NEXORA_DATA_DIR (= userData) bhejta hai, taaki
-# DB install dir ke bahar, writable jagah likhi jaye.
-# Fallback: PyInstaller exe -> AppData\NEXORA, warna dev me backend/data.
+# Packaged Electron sets NEXORA_DATA_DIR to its per-user data directory so the
+# database is never created beneath the read-only installation/resources path.
+# Development continues to use backend/data.
 env_data_dir = os.environ.get("NEXORA_DATA_DIR")
 if env_data_dir:
     BASE_DIR = env_data_dir

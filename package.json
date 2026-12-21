@@ -11,8 +11,9 @@
     "preview": "vite preview",
     "electron:dev": "concurrently -k \"npm:dev\" \"wait-on tcp:5173 && cross-env NODE_ENV=development electron .\"",
     "electron:build": "vite build && electron .",
-    "electron:pack": "vite build && electron-builder --win --dir",
-    "electron:dist": "vite build && electron-builder --win"
+    "prepare:embed-python": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-embed-python.ps1",
+    "electron:pack": "npm run prepare:embed-python && vite build && electron-builder --win --dir",
+    "electron:dist": "npm run prepare:embed-python && vite build && electron-builder --win"
   },
   "dependencies": {
     "@fontsource/nunito-sans": "^5.1.0",
@@ -49,20 +50,44 @@
     ],
     "extraResources": [
       {
-        "from": "backend",
-        "to": "backend",
+        "from": "backend/run.py",
+        "to": "backend/run.py"
+      },
+      {
+        "from": "backend/requirements.txt",
+        "to": "backend/requirements.txt"
+      },
+      {
+        "from": "backend/app",
+        "to": "backend/app",
         "filter": [
-          "run.py",
-          "requirements.txt",
-          "app/**/*",
-          "python/**/*"
+          "**/*",
+          "!**/__pycache__/**",
+          "!**/*.pyc"
+        ]
+      },
+      {
+        "from": "backend/python",
+        "to": "backend/python",
+        "filter": [
+          "**/*",
+          "!**/__pycache__/**",
+          "!**/*.pyc"
         ]
       }
     ],
     "win": {
       "target": [
         "nsis"
-      ]
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "NEXORA"
     }
   }
 }
