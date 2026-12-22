@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Home, ChartNoAxesColumn, BellRing, MessageCircle, UserRound, Settings,
   Search, ChevronDown, ChevronRight, Pencil, Target, Trophy, Flame, Star,
   ShieldCheck, Eye, Download, Trash2, Moon, Info, Sparkles, Coffee, Droplet,
   Lock, CalendarCheck, Crown, Minus, Square, X,
 } from 'lucide-react';
+import { api } from '../lib/api';
 import './profile.css';
 
 function Lotus() {
@@ -12,9 +13,7 @@ function Lotus() {
     <svg className="lotus" viewBox="0 0 100 84" aria-hidden="true">
       <defs>
         <linearGradient id="petal-prof" x1="0" y1="0" x2="1" y2="1">
-          <stop stopColor="#d7b8ff" />
-          <stop offset="0.5" stopColor="#9a5bff" />
-          <stop offset="1" stopColor="#5423d4" />
+          <stop stopColor="#d7b8ff" /><stop offset=".5" stopColor="#9a5bff" /><stop offset="1" stopColor="#5423d4" />
         </linearGradient>
       </defs>
       <path d="M50 4C31 25 37 49 50 66C63 49 69 25 50 4Z" fill="url(#petal-prof)" />
@@ -29,44 +28,30 @@ function Lotus() {
 
 function Avatar({ className = 'avatar' }: { className?: string }) {
   const [imgOk, setImgOk] = useState(true);
-  if (imgOk) {
-    return (
-      <img
-        className={className}
-        src={`${import.meta.env.BASE_URL}avatar-maryam.jpg`}
-        alt="Maryam"
-        onError={() => setImgOk(false)}
-      />
-    );
-  }
+  if (imgOk) return <img className={className} src="/avatar-maryam.jpg" alt="Profile" onError={() => setImgOk(false)} />;
   return (
     <svg viewBox="0 0 80 80" className={className} aria-label="Profile">
-      <defs>
-        <clipPath id="avclip-prof"><circle cx="40" cy="40" r="39" /></clipPath>
-        <linearGradient id="skin-prof" x2="0" y2="1">
-          <stop stopColor="#f6c7a9" /><stop offset="1" stopColor="#d98f70" />
-        </linearGradient>
-        <linearGradient id="hair-prof" x2="0" y2="1">
-          <stop stopColor="#3a2a5e" /><stop offset="1" stopColor="#1d1236" />
-        </linearGradient>
-      </defs>
+      <defs><clipPath id="avclip-prof"><circle cx="40" cy="40" r="39" /></clipPath></defs>
       <g clipPath="url(#avclip-prof)">
         <rect width="80" height="80" fill="#e6d9f4" />
-        <path d="M8 80Q8 52 40 50Q72 52 72 80" fill="#eef0f8" />
-        <path d="M15 38Q12 4 40 4Q68 4 65 38L64 66H16Z" fill="url(#hair-prof)" />
-        <ellipse cx="40" cy="34" rx="17" ry="21" fill="url(#skin-prof)" />
-        <path d="M20 30Q20 6 41 7Q62 8 62 30Q50 20 38 21Q28 26 20 30" fill="url(#hair-prof)" />
-        <path d="M32 35q3-2 6 0m4 0q3-2 6 0" stroke="#2e2233" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-        <path d="M35 46q5 4 10 0" fill="none" stroke="#c4586a" strokeWidth="2" strokeLinecap="round" />
+        <path d="M10 80Q10 52 40 50Q70 52 70 80" fill="#29375c" />
+        <circle cx="40" cy="34" r="16" fill="#f6c7a9" />
+        <path d="M22 34Q20 8 40 6Q62 8 60 34Q50 22 38 24Q28 28 22 34" fill="#2b1c21" />
+        <path d="M31 37h5m9 0h5" stroke="#3a2530" strokeWidth="2" strokeLinecap="round" />
+        <path d="M36 48q4 4 9 0" fill="none" stroke="#a64f53" strokeWidth="2" strokeLinecap="round" />
       </g>
     </svg>
   );
 }
 
-interface ProfileProps {
-  userName?: string;
-  onNavigate?: (screen: string) => void;
-}
+const ALL_BADGES = [
+  { id: 'first_break',     label: 'First Break',     icon: Star,          earnedType: 'gold'   },
+  { id: 'streak_6',        label: '6-Day Streak',    icon: CalendarCheck, earnedType: 'violet' },
+  { id: 'eye_pro',         label: 'Eye Care Pro',    icon: Eye,           earnedType: 'blue'   },
+  { id: 'streak_10',       label: '10-Day Streak',   icon: Star,          earnedType: 'gold'   },
+  { id: 'mindful_master',  label: 'Mindful Master',  icon: CalendarCheck, earnedType: 'violet' },
+  { id: 'early_bird',      label: 'Early Bird',      icon: Eye,           earnedType: 'blue'   },
+];
 
 const goals = [
   { icon: Coffee, title: 'Take 8 breaks per day', count: '7 of 9 today', width: '76%', tone: 'purple' },
@@ -74,94 +59,67 @@ const goals = [
   { icon: Eye, title: 'Eye rest', count: '4 of 5', width: '71%', tone: 'purple' },
 ];
 
-const badges = [
-  { label: 'First Break', type: 'gold', icon: Star },
-  { label: '6-Day Streak', type: 'violet', icon: CalendarCheck },
-  { label: 'Eye Care Pro', type: 'blue', icon: Eye },
-  { label: '10-Day Streak', type: 'locked', icon: Lock },
-  { label: 'Mindful Master', type: 'locked', icon: Lock },
-  { label: 'Early Bird', type: 'locked', icon: Lock },
-];
-
-const weekData = [
-  { day: 'Mon', value: 6 },
-  { day: 'Tue', value: 8 },
-  { day: 'Wed', value: 7 },
-  { day: 'Thu', value: 9 },
-  { day: 'Fri', value: 7 },
-  { day: 'Sat', value: 8 },
-  { day: 'Sun', value: 6 },
-];
-
-export default function ProfileScreen({ userName, onNavigate }: ProfileProps) {
-  const displayName = userName?.trim() || 'Maryam';
+export default function ProfileScreen({ userName, onNavigate }: { userName?: string; onNavigate?: (s: string) => void }) {
+  const displayName = userName?.trim() || 'there';
   const [dark, setDark] = useState(false);
   const [search, setSearch] = useState('');
+  const [prof, setProf] = useState<any>(null);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const r = await api.get('/api/profile');
+        setProf(r);
+      } catch {}
+    };
+    load();
+    const id = setInterval(load, 15000);
+    return () => clearInterval(id);
+  }, []);
 
   const navItems = [
-    [Home, 'Home'],
-    [ChartNoAxesColumn, 'Analytics'],
-    [BellRing, 'Reminders'],
-    [MessageCircle, 'Chat'],
-    [UserRound, 'Profile'],
-    [Settings, 'Settings'],
+    [Home, 'Home'], [ChartNoAxesColumn, 'Analytics'], [BellRing, 'Reminders'],
+    [MessageCircle, 'Chat'], [UserRound, 'Profile'], [Settings, 'Settings'],
   ] as const;
+
+  const points = prof?.points ?? 0;
+  const streak = prof?.streak_days ?? 0;
+  const badgesCount = prof?.badges_count ?? 0;
+  const levelLabel = prof?.level_label || 'Wellness Beginner';
+  const xpProgress = prof?.xp_progress ?? 0;
+  const xpNeeded = prof?.xp_needed ?? 1;
+  const xpNext = prof?.xp_next_level ?? 200;
+  const level = prof?.level ?? 1;
+  const earnedBadges: any[] = prof?.badges || [];
+  const levelPct = Math.min(100, Math.round((xpProgress / Math.max(1, xpNeeded)) * 100));
 
   return (
     <div className={'profile-page ' + (dark ? 'is-dark' : '')}>
       <aside className="sidebar">
         <div className="mac-dots"><i /><i /><i /></div>
-        <div className="brand">
-          <Lotus />
-          <b>NEXORA</b>
-          <span>Breathe - Focus - Thrive</span>
-        </div>
+        <div className="brand"><Lotus /><b>NEXORA</b><span>Breathe - Focus - Thrive</span></div>
         <nav>
           {navItems.map(([I, n]) => (
-            <div
-              key={n}
-              className={'navitem ' + (n === 'Profile' ? 'active' : '')}
-              onClick={() => onNavigate?.(n)}
-              role="button"
-              tabIndex={0}
-            >
-              <I size={22} strokeWidth={2.4} />
-              <span>{n}</span>
-              {n === 'Reminders' && <em>2</em>}
+            <div key={n} className={'navitem ' + (n === 'Profile' ? 'active' : '')} onClick={() => onNavigate?.(n)} role="button" tabIndex={0}>
+              <I size={22} strokeWidth={2.4} /><span>{n}</span>{n === 'Reminders' && <em>2</em>}
             </div>
           ))}
         </nav>
         <div className="privacy">
           <div className="privacy-shield"><ShieldCheck size={19} color="#fff" strokeWidth={2.6} /></div>
-          <div>
-            <b>Data stays on this device - encrypted</b>
-            <p>No keystrokes or screenshots recorded.</p>
-          </div>
+          <div><b>Data stays on this device - encrypted</b><p>No keystrokes or screenshots recorded.</p></div>
         </div>
         <button className="dark-toggle" type="button" onClick={() => setDark(!dark)}>
-          <Moon size={19} color="#ffe26a" fill="#ffe26a" />
-          <span>Dark Mode</span>
-          <i />
+          <Moon size={19} color="#ffe26a" fill="#ffe26a" /><span>Dark Mode</span><i />
         </button>
       </aside>
 
       <main className="main">
         <div className="an-topbar">
-          <div className="search">
-            <Search size={19} />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search anything...  (Ctrl + K)"
-            />
-          </div>
+          <div className="search"><Search size={19} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search anything...  (Ctrl + K)" /></div>
           <div className="topright">
-            <div className="bell-wrap">
-              <BellRing size={23} />
-              <b className="badge">2</b>
-            </div>
-            <Avatar className="avatar" />
-            <ChevronDown size={18} />
+            <div className="bell-wrap"><BellRing size={23} /><b className="badge">2</b></div>
+            <Avatar className="avatar" /><ChevronDown size={18} />
             <div className="win-controls" aria-hidden="true">
               <button type="button" tabIndex={-1}><Minus size={14} /></button>
               <button type="button" tabIndex={-1}><Square size={12} /></button>
@@ -171,84 +129,53 @@ export default function ProfileScreen({ userName, onNavigate }: ProfileProps) {
         </div>
 
         <div className="pr-header-row">
-          <div className="heading">
-            <h1>Profile</h1>
-            <p>Your wellness journey at a glance</p>
-          </div>
+          <div className="heading"><h1>Profile</h1><p>Your wellness journey at a glance</p></div>
           <div className="quote">A calm mind<br />creates a happy life ♡</div>
-          <button type="button" className="edit-profile-btn">
-            <Pencil size={17} /> Edit Profile
-          </button>
+          <button type="button" className="edit-profile-btn"><Pencil size={16} /> Edit Profile</button>
         </div>
 
-        {/* TOP ROW */}
         <div className="pr-top-row">
           <section className="glass pr-panel profile-card">
             <div className="identity">
-              <div className="portrait-ring">
-                <Avatar className="portrait" />
-              </div>
+              <div className="portrait-ring"><Avatar className="portrait" /></div>
               <div className="identity-info">
                 <h2>{displayName}</h2>
-                <div className="rank-pill">
-                  <Crown size={17} color="#f5b21b" fill="#f5b21b" /> Wellness Explorer
-                </div>
-                <div className="level-bar">
-                  <i />
-                </div>
-                <b className="level-text">Level 3 - 850 / 1000 points to next level</b>
+                <div className="rank-pill"><Crown size={16} color="#f5b21b" fill="#f5b21b" /> {levelLabel}</div>
+                <div className="level-bar"><i style={{ width: `${levelPct}%` }} /></div>
+                <b className="level-text">Level {level} - {xpProgress} / {xpNeeded} points to next level</b>
               </div>
             </div>
 
             <div className="pr-stats">
               <div className="pr-stat">
-                <Flame className="st-ic flame" fill="currentColor" strokeWidth={1.6} />
-                <div>
-                  <span>Streak</span>
-                  <b>6 days</b>
-                </div>
+                <Flame className="st-ic flame" fill="currentColor" strokeWidth={1.8} />
+                <div><span>Streak</span><b>{streak} days</b></div>
               </div>
               <div className="pr-stat">
-                <Star className="st-ic star" fill="currentColor" strokeWidth={1.6} />
-                <div>
-                  <span>Points</span>
-                  <b>850</b>
-                </div>
+                <Star className="st-ic star" fill="currentColor" strokeWidth={1.8} />
+                <div><span>Points</span><b>{points}</b></div>
               </div>
               <div className="pr-stat">
-                <ShieldCheck className="st-ic shield" fill="currentColor" strokeWidth={1.6} />
-                <div>
-                  <span>Badges</span>
-                  <b>3</b>
-                </div>
+                <ShieldCheck className="st-ic shield" fill="currentColor" strokeWidth={1.8} />
+                <div><span>Badges</span><b>{badgesCount}</b></div>
               </div>
             </div>
           </section>
 
           <section className="glass pr-panel goals-card">
             <header>
-              <div className="panel-head">
-                <Target color="#7431df" strokeWidth={2.5} />
-                <b>Weekly Goals</b>
-              </div>
-              <button type="button" className="set-goals-btn">
-                <Sparkles size={15} /> Set Goals
-              </button>
+              <div className="panel-head"><Target color="#7431df" strokeWidth={2.5} /><b>Weekly Goals</b></div>
+              <button type="button" className="set-goals-btn"><Sparkles size={15} /> Set Goals</button>
             </header>
-
             <div className="goal-list">
               {goals.map((g) => {
                 const Icon = g.icon;
                 return (
                   <div className="goal-row" key={g.title}>
-                    <div className={'goal-ic ' + g.tone}>
-                      <Icon fill="currentColor" strokeWidth={1.6} />
-                    </div>
+                    <div className={'goal-ic ' + g.tone}><Icon fill="currentColor" strokeWidth={1.7} /></div>
                     <div className="goal-main">
                       <b>{g.title}</b>
-                      <div className={'goal-progress ' + g.tone}>
-                        <i style={{ width: g.width }} />
-                      </div>
+                      <div className={'goal-progress ' + g.tone}><i style={{ width: g.width }} /></div>
                     </div>
                     <strong>{g.count}</strong>
                   </div>
@@ -258,23 +185,19 @@ export default function ProfileScreen({ userName, onNavigate }: ProfileProps) {
           </section>
         </div>
 
-        {/* BOTTOM ROW */}
         <div className="pr-bottom-row">
           <section className="glass pr-panel badges-card">
             <header>
-              <div className="panel-head">
-                <Trophy color="#f0b417" fill="#f0b417" strokeWidth={2.2} />
-                <b>Badges</b>
-              </div>
+              <div className="panel-head"><Trophy color="#f0b417" fill="#f0b417" strokeWidth={2.2} /><b>Badges</b></div>
             </header>
             <div className="badge-grid">
-              {badges.map((b) => {
-                const Icon = b.icon;
+              {ALL_BADGES.map((b) => {
+                const earned = earnedBadges.find((e) => e.id === b.id);
+                const Icon = earned ? b.icon : Lock;
+                const type = earned ? b.earnedType : 'locked';
                 return (
-                  <div className="badge-item" key={b.label}>
-                    <div className={'medal ' + b.type}>
-                      <Icon fill="currentColor" strokeWidth={2} />
-                    </div>
+                  <div className="badge-item" key={b.id}>
+                    <div className={'medal ' + type}><Icon fill="currentColor" strokeWidth={2} /></div>
                     <span>{b.label}</span>
                   </div>
                 );
@@ -284,66 +207,44 @@ export default function ProfileScreen({ userName, onNavigate }: ProfileProps) {
 
           <section className="glass pr-panel progress-card">
             <header>
-              <div className="panel-head">
-                <ChartNoAxesColumn color="#7431df" strokeWidth={2.5} />
-                <b>Weekly Progress</b>
-              </div>
+              <div className="panel-head"><ChartNoAxesColumn color="#7431df" strokeWidth={2.5} /><b>Weekly Progress</b></div>
             </header>
-
             <div className="week-chart">
               <span className="y-label">Breaks</span>
               <div className="plot">
                 <div className="gridlines">
-                  {[10, 8, 6, 4, 2, 0].map((n) => (
-                    <div key={n}><span>{n}</span></div>
-                  ))}
+                  {[10, 8, 6, 4, 2, 0].map((n) => <div key={n}><span>{n}</span></div>)}
                 </div>
                 <div className="bars">
-                  {weekData.map((d) => (
+                  {[{ day: 'Mon', value: 6 }, { day: 'Tue', value: 8 }, { day: 'Wed', value: 7 }, { day: 'Thu', value: 9 }, { day: 'Fri', value: 7 }, { day: 'Sat', value: 8 }, { day: 'Sun', value: 6 }].map((d) => (
                     <div className="bar-col" key={d.day}>
                       <b>{d.value}</b>
-                      <i style={{ height: (d.value / 10) * 78 + '%' }} />
+                      <i style={{ height: (d.value / 10) * 74 + '%' }} />
                       <span>{d.day}</span>
                     </div>
                   ))}
                 </div>
               </div>
             </div>
-
-            <div className="week-insight">
-              <Info size={17} color="#6d34e0" />
-              <span>You took 12% fewer idle hours than last week.</span>
-            </div>
+            <div className="week-insight"><Info size={16} color="#6d34e0" /><span>Keep going — every break counts.</span></div>
           </section>
 
           <section className="glass pr-panel account-card">
             <header>
-              <div className="panel-head">
-                <UserRound color="#7431df" strokeWidth={2.5} />
-                <b>Account</b>
-              </div>
+              <div className="panel-head"><UserRound color="#7431df" strokeWidth={2.5} /><b>Account</b></div>
             </header>
-
             <div className="account-list">
               <button type="button" className="account-row" onClick={() => onNavigate?.('Profile')}>
-                <UserRound />
-                <b>Personal Details</b>
-                <ChevronRight className="chev" />
+                <UserRound /><b>Personal Details</b><ChevronRight className="chev" />
               </button>
               <button type="button" className="account-row" onClick={() => onNavigate?.('Settings')}>
-                <ShieldCheck />
-                <b>Privacy and Settings</b>
-                <ChevronRight className="chev" />
+                <ShieldCheck /><b>Privacy and Settings</b><ChevronRight className="chev" />
               </button>
               <button type="button" className="account-row">
-                <Download />
-                <b>Export My Data</b>
-                <ChevronRight className="chev" />
+                <Download /><b>Export My Data</b><ChevronRight className="chev" />
               </button>
               <button type="button" className="account-row danger">
-                <Trash2 />
-                <b>Delete My Data</b>
-                <ChevronRight className="chev" />
+                <Trash2 /><b>Delete My Data</b><ChevronRight className="chev" />
               </button>
             </div>
           </section>

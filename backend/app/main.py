@@ -9,6 +9,7 @@ from .routes import router as api_router
 from .dashboard import router as dashboard_router
 from .chat import router as chat_router
 from .scheduler import start_scheduler, stop_scheduler
+from .gamification import router as gamification_router
 
 
 @asynccontextmanager
@@ -39,16 +40,12 @@ app.add_middleware(
 app.include_router(api_router)
 app.include_router(dashboard_router)
 app.include_router(chat_router)
+app.include_router(gamification_router)
 
 
 @app.get("/api/health")
 def health():
-    return {
-        "ok": True,
-        "app": "NEXORA",
-        "version": "1.0.0",
-        "time": datetime.now().isoformat(),
-    }
+    return {"ok": True, "app": "NEXORA", "version": "1.0.0", "time": datetime.now().isoformat()}
 
 
 @app.get("/api/db/status")
@@ -56,20 +53,12 @@ def db_status():
     conn = get_conn()
     try:
         tables = [
-            r["name"]
-            for r in conn.execute(
+            r["name"] for r in conn.execute(
                 "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
             ).fetchall()
         ]
-        counts = {}
-        for t in tables:
-            counts[t] = conn.execute(f"SELECT COUNT(*) AS n FROM {t}").fetchone()["n"]
-        return {
-            "ok": True,
-            "db_path": DB_PATH,
-            "tables": tables,
-            "row_counts": counts,
-        }
+        counts = {t: conn.execute(f"SELECT COUNT(*) AS n FROM {t}").fetchone()["n"] for t in tables}
+        return {"ok": True, "db_path": DB_PATH, "tables": tables, "row_counts": counts}
     finally:
         conn.close()
 
@@ -90,14 +79,10 @@ def activity_today():
             (f"{today}%",),
         ).fetchall()
         result = [dict(r) for r in rows]
-        total_active = sum(r["active"] or 0 for r in result)
-        total_idle = sum(r["idle"] or 0 for r in result)
         return {
-            "ok": True,
-            "day": today,
-            "by_category": result,
-            "total_active_sec": total_active,
-            "total_idle_sec": total_idle,
+            "ok": True, "day": today, "by_category": result,
+            "total_active_sec": sum(r["active"] or 0 for r in result),
+            "total_idle_sec": sum(r["idle"] or 0 for r in result),
         }
     finally:
         conn.close()
