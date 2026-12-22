@@ -1,7 +1,8 @@
 import re
-from datetime import date, datetime
+from datetime import datetime
 from typing import Optional
-from fastapi import APIRouter
+
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from .db import get_conn
@@ -12,6 +13,7 @@ from .dashboard import (
     _nudge_stats,
     _today,
 )
+from . import llm_config, llm_service, secret_store
 
 router = APIRouter(prefix="/api")
 
@@ -26,6 +28,12 @@ class ChatSend(BaseModel):
     conversation: str = "default"
 
 
+class LLMSettingsBody(BaseModel):
+    provider: str = "rules"
+    model: Optional[str] = None
+    api_key: Optional[str] = None
+
+
 def _save_message(conn, conversation: str, role: str, content: str):
     conn.execute(
         "INSERT INTO chat_messages (conversation, role, content, created_at) VALUES (?, ?, ?, ?)",
@@ -33,8 +41,43 @@ def _save_message(conn, conversation: str, role: str, content: str):
     )
 
 
+def _load_history_for_llm(conn, conversation: str, limit: int = 10):
+    rows = conn.execute(
+        "SELECT role, content FROM chat_messages "
+        "WHERE conversation = ? ORDER BY id DESC LIMIT ?",
+        (conversation, limit),
+    ).fetchall()
+
+    out = []
+    for row in reversed(rows):
+        try:
+            role = row["role"]
+            content = row["content"]
+        except (TypeError, IndexError):
+            role, content = row[0], row[1]
+        if role in ("user", "assistant") and content:
+            out.append({"role": role, "content": content})
+    return out
+
+
+def _chips_for_llm(reply: str):
+    low = (reply or "").lower()
+    chips = []
+    if any(w in low for w in ("breath", "breathing")):
+        chips.append("Breathing exercise")
+    if "break" in low:
+        chips.append("Take a break")
+    if any(w in low for w in ("reminder", "remind")):
+        chips.append("Set a reminder")
+    if any(w in low for w in ("water", "hydrat")):
+        chips.append("Done")
+    if not chips:
+        chips = ["Take a break", "Set a reminder"]
+    return chips[:2]
+
+
 def _assistant_reply(text: str):
-    """Rule-based safe reply + action chips (no external LLM needed)."""
+    """Rule-based safe reply + action chips (local fallback)."""
     if DISTRESS_RE.search(text):
         return (
             "Thank you for sharing. If this feeling continues, please consider talking to a professional or someone you trust. I am here with a short breathing exercise whenever you are ready.",
@@ -62,13 +105,52 @@ def _assistant_reply(text: str):
             ["Set a reminder", "Done"],
         )
 
-    # default insight-based reply
     today = _today()
     screen_min = _screen_minutes(today, today)
     return (
         f"You've logged {_fmt_hm(screen_min * 60)} of screen time today. A short break and a glass of water could help. Want to set a quick reminder?",
         ["Set a reminder", "Take a break"],
     )
+
+
+async def _generate_reply(text: str, history: list):
+    # Crisis check hamesha deterministic, LLM ko nahi jata
+    if llm_service.is_crisis(text):
+        return (
+            llm_service.CRISIS_REPLY,
+            ["Find support resources"],
+            "safety",
+            "safety",
+            "crisis_keyword",
+        )
+
+    cfg = llm_config.load()
+    provider_name = (cfg.get("provider") or "rules").lower()
+
+    if provider_name in ("openai", "gemini"):
+        result = await llm_service.respond(text, history)
+        source = result.get("source", "fallback")
+
+        if source == "llm":
+            reply = result.get("reply") or ""
+            return reply, _chips_for_llm(reply), "llm", result.get("provider", provider_name), None
+
+        if source == "safety":
+            return (
+                result.get("reply", llm_service.CRISIS_REPLY),
+                ["Find support resources"],
+                "safety",
+                "safety",
+                result.get("fallback_reason"),
+            )
+
+        # missing key / timeout / error -> local rule-based fallback
+        reply, chips = _assistant_reply(text)
+        return reply, chips, "fallback", "rules", result.get("fallback_reason")
+
+    # provider == rules
+    reply, chips = _assistant_reply(text)
+    return reply, chips, "fallback", "rules", "provider_rules"
 
 
 @router.get("/chat/history")
@@ -86,25 +168,34 @@ def chat_history(conversation: str = "default", limit: int = 100):
 
 
 @router.post("/chat/send")
-def chat_send(body: ChatSend):
+async def chat_send(body: ChatSend):
     text = (body.message or "").strip()
     if not text:
         return {"ok": False, "error": "empty message"}
 
     conn = get_conn()
     try:
+        history = _load_history_for_llm(conn, body.conversation, 10)
         _save_message(conn, body.conversation, "user", text)
-        reply, chips = _assistant_reply(text)
+
+        reply, chips, source, provider, fallback_reason = await _generate_reply(text, history)
+
         _save_message(conn, body.conversation, "assistant", reply)
         conn.commit()
+
+        distress = bool(DISTRESS_RE.search(text)) or llm_service.is_crisis(text)
+
         return {
             "ok": True,
             "conversation": body.conversation,
             "user_message": text,
             "assistant_message": reply,
             "action_chips": chips,
-            "distress": bool(DISTRESS_RE.search(text)),
+            "distress": distress,
             "time": datetime.now().isoformat(),
+            "source": source,
+            "provider": provider,
+            "fallback_reason": fallback_reason,
         }
     finally:
         conn.close()
@@ -143,6 +234,50 @@ def clear_chat_history(conversation: Optional[str] = None):
         conn.close()
 
 
+# ---------------- LLM SETTINGS ----------------
+
+@router.get("/settings/llm")
+def get_llm_settings():
+    cfg = llm_config.load()
+    provider = (cfg.get("provider") or "rules").lower()
+
+    key = None
+    if provider in ("openai", "gemini"):
+        key_name = "openai_api_key" if provider == "openai" else "gemini_api_key"
+        key = secret_store.get_secret(key_name)
+
+    return {
+        "ok": True,
+        "provider": provider,
+        "model": cfg.get("model", ""),
+        "key_configured": bool(key),
+        "key_hint": f"••••{key[-4:]}" if key else None,
+    }
+
+
+@router.post("/settings/llm")
+def set_llm_settings(body: LLMSettingsBody):
+    provider = (body.provider or "rules").lower()
+    if provider not in ("rules", "openai", "gemini"):
+        raise HTTPException(status_code=400, detail="provider rules|openai|gemini hona chahiye")
+
+    llm_config.save(provider, body.model or "")
+
+    if body.api_key and body.api_key.strip() and provider != "rules":
+        key_name = "openai_api_key" if provider == "openai" else "gemini_api_key"
+        try:
+            secret_store.set_secret(key_name, body.api_key)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    return get_llm_settings()
+
+
+@router.post("/settings/llm/test")
+async def test_llm_settings():
+    return await llm_service.test_connection()
+
+
 # ---------------- DATA EXPORT / DELETE (Settings screen) ----------------
 
 @router.get("/data/export")
@@ -164,7 +299,6 @@ def delete_data():
     try:
         for table in ("chat_messages", "nudge_events", "activity_logs", "wellness_daily", "reminders"):
             conn.execute(f"DELETE FROM {table}")
-        # keep settings keys but reset user-specific ones
         conn.execute("DELETE FROM settings WHERE key IN ('name','pin_hash')")
         conn.commit()
         return {"ok": True, "deleted_at": datetime.now().isoformat()}
