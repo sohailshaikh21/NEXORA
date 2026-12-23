@@ -106,7 +106,7 @@ class GeminiProvider:
         from google.genai import types
 
         self._types = types
-        self.model = model or "gemini-2.5-flash"
+        self.model = model or "gemini-3.1-flash-lite"
         self.client = genai.Client(api_key=api_key)
 
     async def complete(self, system: str, history: list, user: str) -> str:
