@@ -179,7 +179,7 @@
 }
 .settings-page .sp-bottom-row {
   display: grid;
-  grid-template-columns: 1.42fr 1.2fr 1.18fr 1fr;
+  grid-template-columns: 1.38fr 1.1fr 1.32fr 1fr;
   gap: 11px;
   flex: 1 1 0;
   min-height: 0;
@@ -321,8 +321,8 @@
   padding-top: 2px;
 }
 .settings-page .sp-sub {
-  font-size: clamp(12.5px, 1.72vh, 14.5px); font-weight: 800; color: #11165f;
-  margin-bottom: clamp(4px, 0.7vh, 7px);
+  font-size: clamp(12px, 1.6vh, 14px); font-weight: 800; color: #11165f;
+  margin-bottom: clamp(3px, 0.5vh, 5px);
 }
 .settings-page .sp-slider {
   -webkit-appearance: none;
@@ -392,11 +392,11 @@
   padding-top: 2px;
 }
 .settings-page .sp-row-line {
-  display: flex; align-items: center; gap: 10px;
+  display: flex; align-items: center; gap: 8px;
 }
 .settings-page .sp-row-line .sp-label {
   flex: 1;
-  font-size: clamp(12.5px, 1.7vh, 14.5px); font-weight: 800; color: #11165f;
+  font-size: clamp(12px, 1.6vh, 14px); font-weight: 800; color: #11165f;
 }
 .settings-page .sp-swatches { display: flex; gap: clamp(8px, 1.2vh, 12px); align-items: center; }
 .settings-page .sp-swatch {
@@ -428,24 +428,111 @@
   box-shadow: 0 3px 8px rgba(80,40,200,0.25);
 }
 
-/* Chatbot */
+/* Chatbot (compact + scroll-safe) */
 .settings-page .sp-chatbot-body {
   flex: 1 1 0; min-height: 0;
-  display: flex; flex-direction: column; justify-content: space-evenly;
+  display: flex; flex-direction: column;
+  justify-content: flex-start;
+  gap: 5px;
+  overflow-y: auto;
   padding-top: 2px;
+  padding-right: 3px;
 }
+.settings-page .sp-chatbot-body::-webkit-scrollbar { width: 5px; }
+.settings-page .sp-chatbot-body::-webkit-scrollbar-thumb {
+  background: rgba(116, 49, 223, 0.28);
+  border-radius: 99px;
+}
+.settings-page .sp-chatbot-body::-webkit-scrollbar-track { background: transparent; }
+
+.settings-page .sp-chatbot-body .sp-row-line .sp-label {
+  font-size: clamp(11.5px, 1.5vh, 13px);
+  line-height: 1.2;
+}
+
 .settings-page .sp-info-box {
-  display: flex; align-items: center; gap: 9px;
+  display: flex; align-items: center; gap: 7px;
   background: rgba(255,255,255,0.72);
   border: 1px solid rgba(255,255,255,0.95);
-  border-radius: 13px; padding: clamp(7px, 1.1vh, 10px) clamp(9px, 1.3vh, 12px);
-  font-size: clamp(11.5px, 1.5vh, 13px); font-weight: 700; color: #2a2550; line-height: 1.32;
+  border-radius: 11px; padding: 6px 9px;
+  font-size: clamp(10.5px, 1.35vh, 12px); font-weight: 700; color: #2a2550; line-height: 1.25;
 }
+.settings-page .sp-info-box.compact { padding: 5px 8px; }
 .settings-page .sp-info-ic {
-  width: clamp(22px, 3vh, 26px);
-  height: clamp(22px, 3vh, 26px);
+  width: 22px; height: 22px;
   border-radius: 50%; background: #e7d9ff;
   display: grid; place-items: center; flex: none;
+}
+
+/* AI Provider (compact) */
+.settings-page .sp-llm-title {
+  margin-top: 2px;
+  margin-bottom: 0;
+  font-size: clamp(11.5px, 1.5vh, 13px);
+}
+.settings-page .sp-llm-form {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.settings-page .sp-llm-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.settings-page .sp-llm-row.single {
+  grid-template-columns: 1fr;
+}
+.settings-page .sp-llm-input {
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(110, 74, 220, 0.22);
+  background: rgba(255, 255, 255, 0.75);
+  color: #1c1466;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-family: 'Nunito Sans', Arial, sans-serif;
+  outline: none;
+  transition: border-color .15s, background .15s;
+}
+.settings-page .sp-llm-input:focus {
+  border-color: #7431df;
+  background: #fff;
+}
+.settings-page .sp-llm-actions {
+  display: flex;
+  gap: 5px;
+  margin-top: 1px;
+}
+.settings-page .sp-llm-btn {
+  flex: 1;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, #7b57f0, #5b36d6);
+  color: #fff;
+  font-weight: 800;
+  font-size: 11.5px;
+  cursor: pointer;
+  font-family: 'Nunito Sans', Arial, sans-serif;
+  box-shadow: 0 3px 8px rgba(80,40,200,0.2);
+}
+.settings-page .sp-llm-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.settings-page .sp-llm-btn.ghost {
+  background: rgba(255, 255, 255, 0.78);
+  color: #5b36d6;
+  border: 1px solid rgba(110, 74, 220, 0.25);
+  box-shadow: none;
+}
+.settings-page .sp-llm-msg {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #4a3d7a;
+  text-align: center;
+  min-height: 12px;
 }
 
 /* About */

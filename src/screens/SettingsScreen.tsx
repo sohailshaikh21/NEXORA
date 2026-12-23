@@ -84,17 +84,59 @@ export default function SettingsScreen({ onNavigate }: { onNavigate?: (s: string
   const [toast, setToast] = useState('');
   const [search, setSearch] = useState('');
 
+  // ---- AI (LLM) settings state ----
+  const [llm, setLlm] = useState<any>({
+    provider: 'rules', model: '', key_configured: false, key_hint: null,
+  });
+  const [llmProvider, setLlmProvider] = useState('rules');
+  const [llmModel, setLlmModel] = useState('');
+  const [llmKey, setLlmKey] = useState('');
+  const [llmBusy, setLlmBusy] = useState(false);
+  const [llmMsg, setLlmMsg] = useState('');
+
   const flash = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 2200); };
 
   const load = async () => {
     try { const r = await api.get('/api/settings'); setS(r.settings || {}); } catch {}
   };
 
-  useEffect(() => { load(); }, []);
+  const loadLlm = async () => {
+    try {
+      const r = await api.get('/api/settings/llm');
+      setLlm(r);
+      setLlmProvider(r.provider || 'rules');
+      setLlmModel(r.model || '');
+    } catch {}
+  };
+
+  useEffect(() => { load(); loadLlm(); }, []);
 
   const put = async (patch: Record<string, any>) => {
     setS((p: any) => ({ ...p, ...patch }));
     try { await api.put('/api/settings', patch); } catch { flash('Could not save'); }
+  };
+
+  const saveLlm = async () => {
+    setLlmBusy(true); setLlmMsg('');
+    try {
+      const body: Record<string, any> = { provider: llmProvider, model: llmModel.trim() };
+      if (llmKey.trim()) body.api_key = llmKey.trim();
+      const r = await api.post('/api/settings/llm', body);
+      setLlm(r);
+      setLlmKey('');
+      setLlmMsg('Saved');
+      flash('AI settings saved');
+    } catch { setLlmMsg('Save failed'); }
+    finally { setLlmBusy(false); }
+  };
+
+  const testLlm = async () => {
+    setLlmBusy(true); setLlmMsg('');
+    try {
+      const r = await api.post('/api/settings/llm/test');
+      setLlmMsg(r.ok ? 'Connection OK' : `Failed: ${r.error || 'unknown'}`);
+    } catch { setLlmMsg('Test failed'); }
+    finally { setLlmBusy(false); }
   };
 
   const exportData = async () => {
@@ -280,7 +322,7 @@ export default function SettingsScreen({ onNavigate }: { onNavigate?: (s: string
             </div>
           </section>
 
-          <section className="glass sp-panel">
+          <section className="glass sp-panel chatbot-panel">
             <header><div className="panel-head"><MessageCircle color="#7431df" fill="#7431df" strokeWidth={1.8} /><b>Chatbot</b></div></header>
             <div className="sp-chatbot-body">
               <div className="sp-row-line">
@@ -291,9 +333,61 @@ export default function SettingsScreen({ onNavigate }: { onNavigate?: (s: string
                 <span className="sp-label wrap">Save chat history on this device</span>
                 <Switch on={s.save_chat_history !== false} onToggle={() => put({ save_chat_history: !(s.save_chat_history !== false) })} label="Save chat history" />
               </div>
-              <div className="sp-info-box">
-                <span className="sp-info-ic"><Info size={15} color="#6d34e0" strokeWidth={2.6} /></span>
-                <span>General wellness support, not medical advice.</span>
+
+              <div className="sp-sub sp-llm-title">AI Provider</div>
+              <div className="sp-llm-form">
+                <div className={'sp-llm-row ' + (llmProvider === 'rules' ? 'single' : '')}>
+                  <select
+                    className="sp-llm-input"
+                    value={llmProvider}
+                    onChange={(e) => setLlmProvider(e.target.value)}
+                  >
+                    <option value="rules">Local rules</option>
+                    <option value="openai">OpenAI</option>
+                    <option value="gemini">Google Gemini</option>
+                  </select>
+
+                  {llmProvider !== 'rules' && (
+                    <input
+                      className="sp-llm-input"
+                      value={llmModel}
+                      onChange={(e) => setLlmModel(e.target.value)}
+                      placeholder={llmProvider === 'openai' ? 'gpt-4o-mini' : 'gemini-3.1-flash-lite'}
+                    />
+                  )}
+                </div>
+
+                {llmProvider !== 'rules' && (
+                  <input
+                    className="sp-llm-input"
+                    type="password"
+                    value={llmKey}
+                    onChange={(e) => setLlmKey(e.target.value)}
+                    placeholder={
+                      llm.key_configured
+                        ? `Saved ${llm.key_hint}`
+                        : 'Paste API key'
+                    }
+                  />
+                )}
+
+                <div className="sp-llm-actions">
+                  <button type="button" className="sp-llm-btn" onClick={saveLlm} disabled={llmBusy}>
+                    {llmBusy ? 'Saving…' : 'Save'}
+                  </button>
+                  {llmProvider !== 'rules' && (
+                    <button type="button" className="sp-llm-btn ghost" onClick={testLlm} disabled={llmBusy}>
+                      Test
+                    </button>
+                  )}
+                </div>
+
+                {llmMsg && <div className="sp-llm-msg">{llmMsg}</div>}
+              </div>
+
+              <div className="sp-info-box compact">
+                <span className="sp-info-ic"><Info size={13} color="#6d34e0" strokeWidth={2.6} /></span>
+                <span>Only chat messages go to AI. Not medical advice.</span>
               </div>
             </div>
           </section>
