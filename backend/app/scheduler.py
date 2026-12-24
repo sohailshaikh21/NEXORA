@@ -25,11 +25,38 @@ def _in_quiet_hours() -> bool:
     return now >= s or now < e
 
 
-def _is_meeting_paused() -> bool:
-    if get_setting("pause_in_meetings", "1") == "0":
+def _pause_toggle_enabled() -> bool:
+    """Dono settings keys ko respect karo (purani + nayi calendar wali)."""
+    v1 = get_setting("pause_in_meetings", "1")
+    if str(v1).strip().lower() in ("0", "false", "no", "off"):
         return False
-    st = get_tracker_state()
-    return st.get("current_category") == "communication"
+    v2 = get_setting("pause_during_meetings", "")
+    if str(v2).strip() != "" and str(v2).strip().lower() in ("0", "false", "no", "off"):
+        return False
+    return True
+
+
+def _is_meeting_paused() -> bool:
+    if not _pause_toggle_enabled():
+        return False
+
+    # 1. Local tracker: communication app (Zoom/Meet/Teams) active ho
+    try:
+        st = get_tracker_state()
+        if st.get("current_category") == "communication":
+            return True
+    except Exception:
+        pass
+
+    # 2. Google Calendar: abhi busy/meeting slot active ho
+    try:
+        from .calendar_sync import is_in_meeting_now
+        if is_in_meeting_now():
+            return True
+    except Exception as e:
+        print("[scheduler] calendar pause check skipped:", e)
+
+    return False
 
 
 def _tick():

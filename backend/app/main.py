@@ -8,6 +8,7 @@ from .tracker import start_tracker, stop_tracker, get_tracker_state
 from .routes import router as api_router
 from .dashboard import router as dashboard_router
 from .chat import router as chat_router
+from .calendar_sync import router as calendar_router
 from .scheduler import start_scheduler, stop_scheduler
 from .gamification import router as gamification_router
 
@@ -40,6 +41,7 @@ app.add_middleware(
 app.include_router(api_router)
 app.include_router(dashboard_router)
 app.include_router(chat_router)
+app.include_router(calendar_router)
 app.include_router(gamification_router)
 
 

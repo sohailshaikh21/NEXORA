@@ -2,3 +2,6 @@ fastapi
 uvicorn[standard]
 psutil
 pydantic
+google-auth-oauthlib
+google-api-python-client
+google-auth
