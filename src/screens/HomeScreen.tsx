@@ -168,14 +168,19 @@ export default function HomeScreen({ userName, onNavigate }: HomeScreenProps) {
 
   const [dash, setDash] = useState<any>(null);
   const [nextNudge, setNextNudge] = useState<any>(null);
+  const [cal, setCal] = useState<any>({ connected: false, in_meeting: false });
 
   useEffect(() => {
     let alive = true;
     const load = async () => {
       try {
-        const data = await api.get('/api/dashboard/home');
+        const [data, calData] = await Promise.all([
+          api.get('/api/dashboard/home'),
+          api.get('/api/calendar/status').catch(() => null),
+        ]);
         if (!alive) return;
         setDash(data);
+        if (calData) setCal(calData);
         setNextNudge(data?.next_nudge || null);
         setDone(false);
         setSnoozed(false);
@@ -212,7 +217,22 @@ export default function HomeScreen({ userName, onNavigate }: HomeScreenProps) {
   const adherencePct = dash?.metrics?.break_adherence_pct ?? 0;
   const streakDays = dash?.metrics?.focus_streak_days ?? 0;
   const wellnessScore = dash?.metrics?.wellness_score ?? 0;
-  const stateLabel = dash?.current_state?.label || 'Focus';
+
+  const calConnected = !!cal?.connected;
+  const calInMeeting = !!cal?.in_meeting;
+  const trackerState = dash?.current_state?.label || 'Focus';
+  const stateLabel = calInMeeting ? 'Meeting' : trackerState;
+
+  const stateDescription =
+    stateLabel === 'Meeting'
+      ? calInMeeting
+        ? 'Meeting active — nudges paused (Google Calendar synced).'
+        : 'Nudges paused while you are in a meeting.'
+      : stateLabel === 'Idle'
+      ? 'You seem away. Nudges paused until you return.'
+      : calConnected
+      ? 'Nudges paused during meetings (Google Calendar synced).'
+      : 'Nudges paused during meetings.';
 
   const send = async () => {
     const text = message.trim();
@@ -364,13 +384,7 @@ export default function HomeScreen({ userName, onNavigate }: HomeScreenProps) {
               <div className="laptop"><Laptop /></div>
               <div>
                 <h3>{stateLabel}</h3>
-                <p>
-                  {stateLabel === 'Meeting'
-                    ? 'Nudges paused while you are in a meeting.'
-                    : stateLabel === 'Idle'
-                    ? 'You seem away. Nudges paused until you return.'
-                    : 'Nudges paused during meetings (Google Calendar synced).'}
-                </p>
+                <p>{stateDescription}</p>
               </div>
             </div>
             <div className="statebar"><i /><i /><i /></div>

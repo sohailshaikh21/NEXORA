@@ -49,7 +49,6 @@ function fmtTime(input?: string | null): string {
   return isNaN(d.getTime()) ? '--:--' : d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 }
 
-// "22:00" -> "10 PM", "09:00" -> "9 AM" (Settings UI jaisa)
 function fmtQuietTime(input?: string | null): string {
   if (!input) return '--:--';
   const formatted = fmtTime(input);
@@ -128,29 +127,34 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
   const [recent, setRecent] = useState<any[]>([]);
   const [settings, setSettings] = useState<any>({});
   const [dash, setDash] = useState<any>(null);
+  const [cal, setCal] = useState<any>({
+    connected: false, configured: false, connecting: false, connect_status: 'idle', in_meeting: false,
+  });
+  const [calBusy, setCalBusy] = useState(false);
   const [dark, setDark] = useState(false);
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState('');
   const [modal, setModal] = useState<null | { mode: 'add' } | { mode: 'edit'; id: number }>(null);
   const [form, setForm] = useState({ type: 'eye', label: '', detail: '', repeat_rule: 'every_60_min', start_time: '09:00' });
 
-  // Last valid Quiet Hours yaad rakhne ke liye (toggle off/on pe reset na ho)
   const lastQuietRef = useRef({ start: '19:00', end: '09:00' });
 
   const flash = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 2200); };
 
   const loadAll = async () => {
     try {
-      const [r, n, s, d] = await Promise.all([
+      const [r, n, s, d, c] = await Promise.all([
         api.get('/api/reminders'),
         api.get('/api/nudges/recent?limit=8'),
         api.get('/api/settings'),
         api.get('/api/dashboard/home'),
+        api.get('/api/calendar/status').catch(() => null),
       ]);
       setReminders(r.reminders || []);
       setRecent(n.events || []);
       setSettings(s.settings || s || {});
       setDash(d);
+      if (c) setCal(c);
     } catch {}
   };
 
@@ -160,13 +164,9 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
     return () => clearInterval(id);
   }, []);
 
-  // Settings se aane wale valid Quiet Hours ko ref me save karo
   useEffect(() => {
     if (settings.quiet_start && settings.quiet_end) {
-      lastQuietRef.current = {
-        start: settings.quiet_start,
-        end: settings.quiet_end,
-      };
+      lastQuietRef.current = { start: settings.quiet_start, end: settings.quiet_end };
     }
   }, [settings.quiet_start, settings.quiet_end]);
 
@@ -198,6 +198,33 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
       flash(status === 'done' ? 'Nudge completed' : status === 'snoozed' ? 'Snoozed for 10 min' : 'Nudge dismissed');
       await loadAll();
     } catch { flash('Nudge response failed'); }
+  };
+
+  const connectCalendar = async () => {
+    setCalBusy(true);
+    try {
+      const res = await api.post('/api/calendar/connect');
+      if (res?.ok) {
+        flash('Terminal me print hua URL browser me kholein');
+        setCal((c: any) => ({ ...c, connecting: true, connect_status: 'waiting_browser' }));
+      } else {
+        flash(res?.detail || 'Connect failed');
+      }
+      await loadAll();
+    } catch {
+      flash('Connect failed — Google Client ID/Secret save hain?');
+    } finally { setCalBusy(false); }
+  };
+
+  const disconnectCalendar = async () => {
+    if (!window.confirm('Disconnect Google Calendar from NEXORA?')) return;
+    setCalBusy(true);
+    try {
+      await api.post('/api/calendar/disconnect');
+      flash('Google Calendar disconnected');
+      await loadAll();
+    } catch { flash('Disconnect failed'); }
+    finally { setCalBusy(false); }
   };
 
   const openAdd = () => {
@@ -243,6 +270,15 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
   const quietStartDisplay = settings.quiet_start || lastQuietRef.current.start || '19:00';
   const quietEndDisplay = settings.quiet_end || lastQuietRef.current.end || '09:00';
 
+  const isFalsey = (v: any) => v !== undefined && v !== null && v !== '' && ['0', 'false', 'no', 'off'].includes(String(v).toLowerCase());
+  const pauseMeetings = !(isFalsey(settings.pause_in_meetings) || isFalsey(settings.pause_during_meetings));
+  const togglePauseMeetings = () => {
+    const next = !pauseMeetings;
+    saveSetting({ pause_during_meetings: next, pause_in_meetings: next });
+  };
+  const calConnected = !!cal?.connected;
+  const calConnecting = !!(cal?.connecting || cal?.connect_status === 'waiting_browser');
+  const inMeeting = !!cal?.in_meeting;
   return (
     <div className={'reminders-page ' + (dark ? 'is-dark' : '')}>
       <style>{`
@@ -257,6 +293,10 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
         .rm-btn-primary{border:0;padding:0 16px;background:linear-gradient(100deg,#7436e9,#5123cb);color:#fff;box-shadow:0 4px 10px rgba(80,40,200,.3)}
         .rm-btn-danger{border:1.5px solid #f3a4b0;background:#ffe9ed;color:#e22b48;margin-right:auto}
         .rm-empty{padding:14px;text-align:center;opacity:.7;font-size:12px}
+        .rm-cal-pill{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 12px;border-radius:999px;border:0;background:linear-gradient(100deg,#7436e9,#5123cb);color:#fff;font:800 11px 'Nunito Sans',Arial;cursor:pointer;box-shadow:0 3px 8px rgba(80,40,200,.25);white-space:nowrap}
+        .rm-cal-pill.connected{background:#d9f7ea;color:#0b6e51;box-shadow:none}
+        .rm-cal-pill.connected i{width:7px;height:7px;border-radius:50%;background:#17c483}
+        .rm-cal-pill:disabled{opacity:.55;cursor:not-allowed}
       `}</style>
 
       <aside className="sidebar">
@@ -326,11 +366,33 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
           </section>
 
           <section className="glass rm-panel smart-timing">
-            <header><div><SlidersHorizontal size={20} color="#7431df" /><b>Smart Timing</b></div></header>
+            <header>
+              <div><SlidersHorizontal size={20} color="#7431df" /><b>Smart Timing</b></div>
+              {calConnected ? (
+                <button type="button" className="rm-cal-pill connected" onClick={disconnectCalendar} disabled={calBusy} title="Click to disconnect Google Calendar">
+                  <i /> Connected
+                </button>
+              ) : (
+                <button type="button" className="rm-cal-pill" onClick={connectCalendar} disabled={calBusy || calConnecting}>
+                  {calBusy || calConnecting ? 'Connecting…' : 'Connect Calendar'}
+                </button>
+              )}
+            </header>
             <p className="rm-sub">Adaptive scheduling to fit your routine.</p>
             <div className="rm-smart-rows">
-              <div className="rm-setting"><CalendarDays size={20} color="#6d34e0" /><div className="rm-setting-label">Pause during meetings<small>(Google Calendar synced)</small></div><Switch on={!!settings.pause_in_meetings} onToggle={() => saveSetting({ pause_in_meetings: !settings.pause_in_meetings })} label="Pause during meetings" /></div>
-              <div className="rm-setting"><Activity size={20} color="#6d34e0" /><div className="rm-setting-label">Adapt timing to my work rhythm</div><Switch on={!!settings.smart_timing} onToggle={() => saveSetting({ smart_timing: !settings.smart_timing })} label="Adapt timing" /></div>
+              <div className="rm-setting">
+                <CalendarDays size={20} color="#6d34e0" />
+                <div className="rm-setting-label">
+                  Pause during meetings
+                  <small>{calConnected && inMeeting ? 'Meeting active — nudges paused' : '(Google Calendar synced)'}</small>
+                </div>
+                <Switch on={pauseMeetings} onToggle={togglePauseMeetings} label="Pause during meetings" />
+              </div>
+              <div className="rm-setting">
+                <Activity size={20} color="#6d34e0" />
+                <div className="rm-setting-label">Adapt timing to my work rhythm</div>
+                <Switch on={!!settings.smart_timing} onToggle={() => saveSetting({ smart_timing: !settings.smart_timing })} label="Adapt timing" />
+              </div>
               <div className="rm-setting">
                 <Moon size={20} color="#6d34e0" />
                 <div className="rm-setting-label">
