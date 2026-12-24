@@ -1,12 +1,13 @@
-import sqlite3
 import os
 import sys
-from datetime import datetime, date
+import sqlite3  # only used for plaintext -> encrypted migration
+from datetime import date
+
+import apsw
+
+from . import secret_store
 
 # ================= DB PATH =================
-# Packaged Electron sets NEXORA_DATA_DIR to its per-user data directory so the
-# database is never created beneath the read-only installation/resources path.
-# Development continues to use backend/data.
 env_data_dir = os.environ.get("NEXORA_DATA_DIR")
 if env_data_dir:
     BASE_DIR = env_data_dir
@@ -21,15 +22,171 @@ else:
 DATA_DIR = os.path.join(BASE_DIR, "data")
 DB_PATH = os.path.join(DATA_DIR, "nexora.db")
 
+DB_KEY_NAME = "db_encryption_key"
+_DB_KEY_CACHE = None
 
-def get_conn():
-    """Return a new SQLite connection (row_factory = dict-like rows)."""
-    os.makedirs(DATA_DIR, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    return conn
 
+# ================= APSW -> sqlite3-compatible wrappers =================
+
+def _parse_description(description):
+    """APSW description = tuple of column-name strings.
+    sqlite3 description = tuple of tuples. Handle both."""
+    if not description:
+        return ()
+    keys = []
+    for d in description:
+        if isinstance(d, str):
+            keys.append(d)
+        elif isinstance(d, (tuple, list)) and d:
+            keys.append(d[0])
+        else:
+            keys.append(str(d))
+    return tuple(keys)
+
+
+class Row:
+    __slots__ = ("_keys", "_values", "_map")
+
+    def __init__(self, description, values):
+        self._keys = _parse_description(description)
+        self._values = tuple(values)
+        self._map = dict(zip(self._keys, self._values))
+
+    def __getitem__(self, key):
+        if isinstance(key, int):
+            return self._values[key]
+        return self._map[key]
+
+    def get(self, key, default=None):
+        return self._map.get(key, default)
+
+    def keys(self):
+        return self._map.keys()
+
+    def __iter__(self):
+        return iter(self._map.items())
+
+    def __contains__(self, key):
+        return key in self._map
+
+    def __repr__(self):
+        return f"Row({self._map!r})"
+
+
+class CursorWrapper:
+    def __init__(self, cursor, connection):
+        self._cursor = cursor
+        self._connection = connection
+        self._description = None
+
+    def execute(self, sql, params=()):
+        self._cursor.execute(sql, params)
+        self._description = self._cursor.description
+        return self
+
+    def executemany(self, sql, seq):
+        self._cursor.executemany(sql, seq)
+        self._description = self._cursor.description
+        return self
+
+    def _desc(self):
+        if not self._description:
+            try:
+                self._description = self._cursor.description
+            except Exception:
+                pass
+        return self._description
+
+    def fetchone(self):
+        row = self._cursor.fetchone()
+        if row is None:
+            return None
+        return Row(self._desc(), row)
+
+    def fetchall(self):
+        rows = self._cursor.fetchall()
+        desc = self._desc()
+        return [Row(desc, r) for r in rows]
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        row = self.fetchone()
+        if row is None:
+            raise StopIteration
+        return row
+
+    @property
+    def lastrowid(self):
+        try:
+            return self._connection.last_insert_rowid()
+        except Exception:
+            try:
+                return self._connection.lastrowid
+            except Exception:
+                return None
+
+    @property
+    def description(self):
+        return self._desc()
+
+    def close(self):
+        try:
+            self._cursor.close()
+        except Exception:
+            pass
+
+
+class ConnectionWrapper:
+    def __init__(self, conn):
+        self._conn = conn
+
+    def execute(self, sql, params=()):
+        cur = self._conn.cursor()
+        cur.execute(sql, params)
+        return CursorWrapper(cur, self._conn)
+
+    def executemany(self, sql, seq):
+        cur = self._conn.cursor()
+        cur.executemany(sql, seq)
+        return CursorWrapper(cur, self._conn)
+
+    def executescript(self, script):
+        cur = self._conn.cursor()
+        for stmt in script.split(";"):
+            s = stmt.strip()
+            if s:
+                cur.execute(s)
+
+    def cursor(self):
+        return CursorWrapper(self._conn.cursor(), self._conn)
+
+    def commit(self):
+        try:
+            if hasattr(self._conn, "commit"):
+                self._conn.commit()
+        except Exception:
+            pass
+
+    def rollback(self):
+        try:
+            if hasattr(self._conn, "rollback"):
+                self._conn.rollback()
+        except Exception:
+            pass
+
+    def close(self):
+        try:
+            self._conn.close()
+        except Exception:
+            pass
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+
+
+# ================= SCHEMA =================
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings (
@@ -121,6 +278,148 @@ DEFAULT_REMINDERS = [
 ]
 
 
+# ================= Encryption key + migration =================
+
+def _get_db_key() -> str:
+    global _DB_KEY_CACHE
+    if _DB_KEY_CACHE:
+        return _DB_KEY_CACHE
+
+    key = secret_store.get_secret(DB_KEY_NAME)
+    if key:
+        _DB_KEY_CACHE = key
+        return key
+
+    key_file = os.path.join(DATA_DIR, ".nexora_db_key")
+    if os.path.exists(key_file):
+        try:
+            with open(key_file, "r", encoding="utf-8") as f:
+                k = f.read().strip()
+            if k:
+                try:
+                    secret_store.set_secret(DB_KEY_NAME, k)
+                except Exception:
+                    pass
+                _DB_KEY_CACHE = k
+                return k
+        except Exception:
+            pass
+
+    import secrets
+    key = secrets.token_urlsafe(32)
+    try:
+        secret_store.set_secret(DB_KEY_NAME, key)
+    except Exception:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(key_file, "w", encoding="utf-8") as f:
+            f.write(key)
+        try:
+            os.chmod(key_file, 0o600)
+        except Exception:
+            pass
+
+    _DB_KEY_CACHE = key
+    return key
+
+
+def _is_plaintext_sqlite(path: str) -> bool:
+    try:
+        with open(path, "rb") as f:
+            return f.read(16).startswith(b"SQLite format 3\x00")
+    except OSError:
+        return False
+
+
+def _migrate_plaintext_to_encrypted(plain_path: str, key: str) -> None:
+    tmp_path = plain_path + ".enc.tmp"
+    if os.path.exists(tmp_path):
+        try:
+            os.remove(tmp_path)
+        except OSError:
+            pass
+
+    src = sqlite3.connect(plain_path)
+    src.row_factory = sqlite3.Row
+    dst = None
+    try:
+        dst = apsw.Connection(tmp_path)
+        dcur = dst.cursor()
+        dcur.execute(f"PRAGMA key = '{key}'")
+
+        for stmt in SCHEMA.split(";"):
+            s = stmt.strip()
+            if s:
+                dcur.execute(s)
+
+        tables = [
+            r[0]
+            for r in src.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+            ).fetchall()
+        ]
+
+        dcur.execute("BEGIN")
+        for table in tables:
+            rows = src.execute(f"SELECT * FROM {table}").fetchall()
+            if not rows:
+                continue
+            cols = list(rows[0].keys())
+            col_list = ",".join(cols)
+            placeholders = ",".join(["?"] * len(cols))
+            for row in rows:
+                vals = [row[c] for c in cols]
+                dcur.execute(
+                    f"INSERT INTO {table} ({col_list}) VALUES ({placeholders})",
+                    vals,
+                )
+        dcur.execute("COMMIT")
+    finally:
+        try:
+            if dst is not None:
+                dst.close()
+        except Exception:
+            pass
+        src.close()
+
+    bak_path = plain_path + ".plain.bak"
+    if os.path.exists(bak_path):
+        try:
+            os.remove(bak_path)
+        except OSError:
+            pass
+
+    os.replace(plain_path, bak_path)
+    os.replace(tmp_path, plain_path)
+
+    for p in (bak_path, plain_path + "-wal", plain_path + "-shm"):
+        try:
+            if os.path.exists(p):
+                os.remove(p)
+        except OSError:
+            pass
+
+
+def _ensure_db_ready() -> str:
+    key = _get_db_key()
+    if os.path.exists(DB_PATH) and _is_plaintext_sqlite(DB_PATH):
+        _migrate_plaintext_to_encrypted(DB_PATH, key)
+    return key
+
+
+# ================= Public DB API =================
+
+def get_conn():
+    """Return a new encrypted APSW connection with dict-like rows."""
+    os.makedirs(DATA_DIR, exist_ok=True)
+    key = _ensure_db_ready()
+
+    conn = apsw.Connection(DB_PATH)
+    cur = conn.cursor()
+    cur.execute(f"PRAGMA key = '{key}'")
+    cur.execute("PRAGMA foreign_keys = ON")
+    return ConnectionWrapper(conn)
+
+
 def init_db():
     """Create tables and seed default settings + reminders if missing."""
     conn = get_conn()
@@ -134,7 +433,8 @@ def init_db():
             )
 
         cur = conn.execute("SELECT COUNT(*) AS n FROM reminders")
-        if cur.fetchone()["n"] == 0:
+        row = cur.fetchone()
+        if row is None or row["n"] == 0:
             for type_, label, detail, rule, start in DEFAULT_REMINDERS:
                 conn.execute(
                     "INSERT INTO reminders (type, label, detail, repeat_rule, start_time) "
