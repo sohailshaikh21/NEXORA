@@ -1,6 +1,5 @@
 # Prepare the official CPython embeddable runtime and copy the backend's
-# installed packages into it. This intentionally does not create or use a
-# PyInstaller executable, which Windows Smart App Control can block.
+# installed packages into it.
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $pyDir = Join-Path $root "backend\python"
@@ -15,7 +14,10 @@ if (-not (Test-Path $pyExe)) {
   Write-Host "Downloading $zipUrl"
   curl.exe -L --fail --retry 3 -o $zipPath $zipUrl
   if ($LASTEXITCODE -ne 0) { throw "Python embeddable download failed ($LASTEXITCODE)" }
-  Expand-Archive -LiteralPath $zipPath -DestinationPath $pyDir -Force
+
+  # ✅ Use tar.exe instead of Expand-Archive (avoids PS 5.1 .NET overload bug)
+  tar -xf $zipPath -C $pyDir
+  if ($LASTEXITCODE -ne 0) { throw "Extraction failed ($LASTEXITCODE)" }
 }
 
 $pth = @"
