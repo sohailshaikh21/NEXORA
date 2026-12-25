@@ -6,3 +6,6 @@ google-auth-oauthlib
 google-api-python-client
 google-auth
 apsw-sqlite3mc>=3.54
+openai
+google-genai
+keyring
