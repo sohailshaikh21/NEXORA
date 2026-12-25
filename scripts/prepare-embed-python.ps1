@@ -1,4 +1,4 @@
-# Prepare the official CPython embeddable runtime and copy the backend's
+﻿# Prepare the official CPython embeddable runtime and copy the backend's
 # installed packages into it.
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
@@ -15,7 +15,7 @@ if (-not (Test-Path $pyExe)) {
   curl.exe -L --fail --retry 3 -o $zipPath $zipUrl
   if ($LASTEXITCODE -ne 0) { throw "Python embeddable download failed ($LASTEXITCODE)" }
 
-  # ✅ Use tar.exe instead of Expand-Archive (avoids PS 5.1 .NET overload bug)
+  # âœ… Use tar.exe instead of Expand-Archive (avoids PS 5.1 .NET overload bug)
   tar -xf $zipPath -C $pyDir
   if ($LASTEXITCODE -ne 0) { throw "Extraction failed ($LASTEXITCODE)" }
 }
