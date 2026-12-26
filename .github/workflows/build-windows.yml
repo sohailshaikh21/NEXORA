@@ -27,11 +27,18 @@ jobs:
 
       - run: npm ci
 
-      - run: npm run electron:dist
+      - name: Build embeddable Python
+        shell: pwsh
+        run: npm run prepare:embed-python
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Build Windows installer
+        run: npx electron-builder --win --publish never
 
       - uses: actions/upload-artifact@v4
         with:
           name: NEXORA-Setup
           path: release/*.exe
           if-no-files-found: error
-
