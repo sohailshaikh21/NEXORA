@@ -37,8 +37,16 @@ jobs:
       - name: Build Windows installer
         run: npx electron-builder --win --publish never
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload Installer
+        uses: actions/upload-artifact@v4
         with:
-          name: NEXORA-Setup
+          name: NEXORA-Installer
           path: release/*.exe
+          if-no-files-found: error
+
+      - name: Upload Portable Build
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXORA-Portable
+          path: release/win-unpacked
           if-no-files-found: error
