@@ -1,4 +1,4 @@
-import os
+﻿import os
 import sys
 import sqlite3  # only used for plaintext -> encrypted migration
 from datetime import date
@@ -45,20 +45,29 @@ def _parse_description(description):
 
 
 class Row:
-    __slots__ = ("_keys", "_values", "_map")
+    __slots__ = ("_keys", "_values", "_map", "_lower")
 
     def __init__(self, description, values):
         self._keys = _parse_description(description)
         self._values = tuple(values)
         self._map = dict(zip(self._keys, self._values))
+        self._lower = {str(k).lower(): v for k, v in self._map.items()}
 
     def __getitem__(self, key):
         if isinstance(key, int):
             return self._values[key]
-        return self._map[key]
+        if key in self._map:
+            return self._map[key]
+        if isinstance(key, str):
+            return self._lower[key.lower()]
+        raise KeyError(key)
 
     def get(self, key, default=None):
-        return self._map.get(key, default)
+        if key in self._map:
+            return self._map[key]
+        if isinstance(key, str):
+            return self._lower.get(key.lower(), default)
+        return default
 
     def keys(self):
         return self._map.keys()
@@ -67,7 +76,11 @@ class Row:
         return iter(self._map.items())
 
     def __contains__(self, key):
-        return key in self._map
+        if key in self._map:
+            return True
+        if isinstance(key, str):
+            return key.lower() in self._lower
+        return False
 
     def __repr__(self):
         return f"Row({self._map!r})"
@@ -136,7 +149,6 @@ class CursorWrapper:
             self._cursor.close()
         except Exception:
             pass
-
 
 class ConnectionWrapper:
     def __init__(self, conn):
@@ -271,7 +283,7 @@ DEFAULT_SETTINGS = {
 }
 
 DEFAULT_REMINDERS = [
-    ("eye",       "Eye Rest",          "20-20-20 rule · 2 min",  "every_60_min",  "11:30"),
+    ("eye",       "Eye Rest",          "20-20-20 rule Â· 2 min",  "every_60_min",  "11:30"),
     ("hydration", "Hydration",         "Drink water",            "every_120_min", "13:00"),
     ("movement",  "Movement",          "Take a short walk",      "every_90_min",  "15:00"),
     ("mindful",   "Mindful Check-in",  "How are you feeling?",   "daily",         "17:00"),

@@ -36,10 +36,11 @@ if (-not (Test-Path $src)) {
 }
 New-Item -ItemType Directory -Force -Path $dst | Out-Null
 
-$skip = '^(pip|setuptools|pyinstaller|pyinstaller_hooks_contrib|altgraph|pefile|pywin32_ctypes)(-|$)|^(PyInstaller|pyinstaller_hooks_contrib|_pyinstaller_hooks_contrib|altgraph|ordlookup|win32ctypes|pkg_resources|_distutils_hack|__pycache__|pefile\.py|peutils\.py|distutils-precedence\.pth)$'
+$skip = '^(pip|setuptools|pyinstaller|pyinstaller_hooks_contrib|altgraph|pefile|pywin32_ctypes)(-|$)|^(PyInstaller|pyinstaller_hooks_contrib|_pyinstaller_hooks_contrib|altgraph|ordlookup|pkg_resources|_distutils_hack|__pycache__|pefile\.py|peutils\.py|distutils-precedence\.pth)$'
 Get-ChildItem $src -Force | Where-Object { $_.Name -notmatch $skip } | ForEach-Object {
   Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $dst $_.Name) -Recurse -Force
 }
 Get-ChildItem $dst -Recurse -Directory -Filter __pycache__ -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
 
 Write-Host "Embeddable Python ready: $pyExe"
+

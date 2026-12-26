@@ -1,4 +1,4 @@
-from datetime import datetime, date, timedelta, time as dt_time
+﻿from datetime import datetime, date, timedelta, time as dt_time
 from typing import Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
@@ -138,7 +138,7 @@ def list_reminders():
         changed = False
         for r in rows:
             d = dict(r)
-            d["enabled"] = bool(d["enabled"])
+            d["enabled"] = bool(d.get("enabled", 1))
             if not d["next_due"] and d["enabled"]:
                 d["next_due"] = compute_next_due(d["repeat_rule"], d["start_time"], now)
                 conn.execute("UPDATE reminders SET next_due = ? WHERE id = ?", (d["next_due"], d["id"]))
@@ -165,7 +165,7 @@ def create_reminder(body: ReminderCreate):
         rid = cur.lastrowid
         row = conn.execute("SELECT * FROM reminders WHERE id = ?", (rid,)).fetchone()
         d = dict(row)
-        d["enabled"] = bool(d["enabled"])
+        d["enabled"] = bool(d.get("enabled", 1))
         return {"ok": True, "reminder": d}
     finally:
         conn.close()
@@ -193,7 +193,7 @@ def update_reminder(rid: int, body: ReminderPatch):
             (d["label"], d["detail"], d["repeat_rule"], d["start_time"], d["enabled"], d["next_due"], rid),
         )
         conn.commit()
-        d["enabled"] = bool(d["enabled"])
+        d["enabled"] = bool(d.get("enabled", 1))
         return {"ok": True, "reminder": d}
     finally:
         conn.close()
