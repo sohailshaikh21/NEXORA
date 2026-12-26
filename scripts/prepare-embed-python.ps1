@@ -43,4 +43,3 @@ Get-ChildItem $src -Force | Where-Object { $_.Name -notmatch $skip } | ForEach-O
 Get-ChildItem $dst -Recurse -Directory -Filter __pycache__ -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
 
 Write-Host "Embeddable Python ready: $pyExe"
-Get-AuthenticodeSignature $pyExe | Format-List Status, SignerCertificate

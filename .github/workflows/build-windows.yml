@@ -16,7 +16,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.13'
+          python-version: '3.14'
 
       - name: Backend venv + deps
         shell: pwsh
@@ -34,3 +34,4 @@ jobs:
           name: NEXORA-Setup
           path: release/*.exe
           if-no-files-found: error
+
