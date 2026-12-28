@@ -286,7 +286,7 @@ DEFAULT_SETTINGS = {
 }
 
 DEFAULT_REMINDERS = [
-    ("eye",       "Eye Rest",          "20-20-20 rule Â· 2 min",  "every_60_min",  "11:30"),
+    ("eye",       "Eye Rest",          "20-20-20 rule - 2 min",  "every_60_min",  "11:30"),
     ("hydration", "Hydration",         "Drink water",            "every_120_min", "13:00"),
     ("movement",  "Movement",          "Take a short walk",      "every_90_min",  "15:00"),
     ("mindful",   "Mindful Check-in",  "How are you feeling?",   "daily",         "17:00"),
