@@ -139,7 +139,7 @@ def list_reminders():
         for r in rows:
             d = dict(r)
             d["enabled"] = bool(d.get("enabled", 1))
-            if not d["next_due"] and d["enabled"]:
+            if not d.get("next_due") and d["enabled"]:
                 d["next_due"] = compute_next_due(d["repeat_rule"], d["start_time"], now)
                 conn.execute("UPDATE reminders SET next_due = ? WHERE id = ?", (d["next_due"], d["id"]))
                 changed = True
@@ -186,11 +186,11 @@ def update_reminder(rid: int, body: ReminderPatch):
         if body.enabled is not None: d["enabled"] = 1 if body.enabled else 0
 
         if body.repeat_rule is not None or body.start_time is not None or body.enabled:
-            d["next_due"] = compute_next_due(d["repeat_rule"], d["start_time"]) if d["enabled"] else None
+            d["next_due"] = compute_next_due(d.get("repeat_rule"), d.get("start_time")) if d.get("enabled", 1) else None
 
         conn.execute(
             "UPDATE reminders SET label=?, detail=?, repeat_rule=?, start_time=?, enabled=?, next_due=? WHERE id=?",
-            (d["label"], d["detail"], d["repeat_rule"], d["start_time"], d["enabled"], d["next_due"], rid),
+            (d.get("label"), d.get("detail"), d.get("repeat_rule"), d.get("start_time"), d.get("enabled", 1), d.get("next_due"), rid),
         )
         conn.commit()
         d["enabled"] = bool(d.get("enabled", 1))
@@ -247,7 +247,7 @@ def respond_nudge(rid: int, body: NudgeRespond):
         if body.status == "snoozed":
             new_due = (now + timedelta(minutes=body.snooze_min)).isoformat()
         else:
-            new_due = compute_next_due(d["repeat_rule"], d["start_time"], now) if d["enabled"] else None
+            new_due = compute_next_due(d.get("repeat_rule"), d.get("start_time"), now) if d.get("enabled", 1) else None
 
         conn.execute("UPDATE reminders SET next_due = ? WHERE id = ?", (new_due, rid))
         conn.commit()

@@ -90,7 +90,10 @@ class CursorWrapper:
     def __init__(self, cursor, connection):
         self._cursor = cursor
         self._connection = connection
-        self._description = None
+        try:
+            self._description = cursor.description
+        except Exception:
+            self._description = None
 
     def execute(self, sql, params=()):
         self._cursor.execute(sql, params)
