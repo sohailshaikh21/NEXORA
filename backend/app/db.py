@@ -1,7 +1,7 @@
 ﻿import os
 import sys
 import sqlite3  # only used for plaintext -> encrypted migration
-from datetime import date
+from datetime import date, datetime
 
 import apsw
 
@@ -295,126 +295,91 @@ DEFAULT_REMINDERS = [
 
 # ================= Encryption key + migration =================
 
-def _get_db_key() -> str:
+def _read_key_file():
+    key_file = os.path.join(DATA_DIR, ".nexora_db_key")
+    if os.path.exists(key_file):
+        try:
+            k = open(key_file, "r", encoding="utf-8").read().strip()
+            return k or None
+        except Exception:
+            return None
+    return None
+
+
+def _write_key_file(key):
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(os.path.join(DATA_DIR, ".nexora_db_key"), "w", encoding="utf-8") as f:
+            f.write(key)
+    except Exception:
+        pass
+
+
+def _try_key(path, key):
+    conn = None
+    try:
+        conn = apsw.Connection(path)
+        cur = conn.cursor()
+        cur.execute("PRAGMA key = '" + key + "'")
+        cur.execute("SELECT count(*) FROM sqlite_master")
+        cur.fetchone()
+        return True
+    except Exception:
+        return False
+    finally:
+        try:
+            if conn is not None:
+                conn.close()
+        except Exception:
+            pass
+
+
+def _get_db_key():
     global _DB_KEY_CACHE
     if _DB_KEY_CACHE:
         return _DB_KEY_CACHE
 
-    key = secret_store.get_secret(DB_KEY_NAME)
-    if key:
-        _DB_KEY_CACHE = key
-        return key
+    keyring_key = secret_store.get_secret(DB_KEY_NAME)
+    file_key = _read_key_file()
+    candidates = [k for k in (keyring_key, file_key) if k]
 
-    key_file = os.path.join(DATA_DIR, ".nexora_db_key")
-    if os.path.exists(key_file):
-        try:
-            with open(key_file, "r", encoding="utf-8") as f:
-                k = f.read().strip()
-            if k:
+    if os.path.exists(DB_PATH) and not _is_plaintext_sqlite(DB_PATH):
+        for k in candidates:
+            if _try_key(DB_PATH, k):
+                _DB_KEY_CACHE = k
+                _write_key_file(k)
                 try:
                     secret_store.set_secret(DB_KEY_NAME, k)
                 except Exception:
                     pass
-                _DB_KEY_CACHE = k
                 return k
+
+        ts = datetime.now().strftime("%Y%m%d%H%M%S")
+        try:
+            os.replace(DB_PATH, DB_PATH + ".unreadable-" + ts + ".bak")
         except Exception:
             pass
+        for f in (DB_PATH + "-wal", DB_PATH + "-shm"):
+            try:
+                os.remove(f)
+            except Exception:
+                pass
 
-    import secrets
-    key = secrets.token_urlsafe(32)
+    key = keyring_key or file_key
+    if not key:
+        import secrets
+        key = secrets.token_urlsafe(32)
+
+    _DB_KEY_CACHE = key
+    _write_key_file(key)
     try:
         secret_store.set_secret(DB_KEY_NAME, key)
     except Exception:
-        os.makedirs(DATA_DIR, exist_ok=True)
-        with open(key_file, "w", encoding="utf-8") as f:
-            f.write(key)
-        try:
-            os.chmod(key_file, 0o600)
-        except Exception:
-            pass
-
-    _DB_KEY_CACHE = key
+        pass
     return key
 
 
-def _is_plaintext_sqlite(path: str) -> bool:
-    try:
-        with open(path, "rb") as f:
-            return f.read(16).startswith(b"SQLite format 3\x00")
-    except OSError:
-        return False
-
-
-def _migrate_plaintext_to_encrypted(plain_path: str, key: str) -> None:
-    tmp_path = plain_path + ".enc.tmp"
-    if os.path.exists(tmp_path):
-        try:
-            os.remove(tmp_path)
-        except OSError:
-            pass
-
-    src = sqlite3.connect(plain_path)
-    src.row_factory = sqlite3.Row
-    dst = None
-    try:
-        dst = apsw.Connection(tmp_path)
-        dcur = dst.cursor()
-        dcur.execute(f"PRAGMA key = '{key}'")
-
-        for stmt in SCHEMA.split(";"):
-            s = stmt.strip()
-            if s:
-                dcur.execute(s)
-
-        tables = [
-            r[0]
-            for r in src.execute(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
-            ).fetchall()
-        ]
-
-        dcur.execute("BEGIN")
-        for table in tables:
-            rows = src.execute(f"SELECT * FROM {table}").fetchall()
-            if not rows:
-                continue
-            cols = list(rows[0].keys())
-            col_list = ",".join(cols)
-            placeholders = ",".join(["?"] * len(cols))
-            for row in rows:
-                vals = [row[c] for c in cols]
-                dcur.execute(
-                    f"INSERT INTO {table} ({col_list}) VALUES ({placeholders})",
-                    vals,
-                )
-        dcur.execute("COMMIT")
-    finally:
-        try:
-            if dst is not None:
-                dst.close()
-        except Exception:
-            pass
-        src.close()
-
-    bak_path = plain_path + ".plain.bak"
-    if os.path.exists(bak_path):
-        try:
-            os.remove(bak_path)
-        except OSError:
-            pass
-
-    os.replace(plain_path, bak_path)
-    os.replace(tmp_path, plain_path)
-
-    for p in (bak_path, plain_path + "-wal", plain_path + "-shm"):
-        try:
-            if os.path.exists(p):
-                os.remove(p)
-        except OSError:
-            pass
-
-
-def _ensure_db_ready() -> str:
+def _ensure_db_ready():
     key = _get_db_key()
     if os.path.exists(DB_PATH) and _is_plaintext_sqlite(DB_PATH):
         _migrate_plaintext_to_encrypted(DB_PATH, key)
@@ -495,3 +460,4 @@ def ensure_today_row():
         conn.commit()
     finally:
         conn.close()
+

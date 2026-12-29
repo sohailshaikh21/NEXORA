@@ -9,3 +9,4 @@ apsw-sqlite3mc>=3.54
 openai
 google-genai
 keyring
+pywin32-ctypes

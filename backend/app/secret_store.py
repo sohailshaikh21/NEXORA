@@ -1,5 +1,4 @@
-# backend/app/secret_store.py
-import os
+﻿import os
 import logging
 
 try:
@@ -29,8 +28,8 @@ def get_secret(name: str):
         try:
             value = keyring.get_password(SERVICE_NAME, name)
             return value.strip() if value else None
-        except KeyringError:
-            logging.warning("OS keychain read failed for %s", name)
+        except Exception as exc:
+            logging.warning("OS keychain read failed for %s: %s", name, exc)
 
     return None
 
@@ -49,5 +48,5 @@ def delete_secret(name: str) -> None:
         return
     try:
         keyring.delete_password(SERVICE_NAME, name)
-    except KeyringError:
+    except Exception:
         pass
