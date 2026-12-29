@@ -295,6 +295,83 @@ DEFAULT_REMINDERS = [
 
 # ================= Encryption key + migration =================
 
+def _is_plaintext_sqlite(path):
+    try:
+        with open(path, "rb") as f:
+            return f.read(16).startswith(b"SQLite format 3\x00")
+    except OSError:
+        return False
+
+
+def _migrate_plaintext_to_encrypted(plain_path, key):
+    tmp_path = plain_path + ".enc.tmp"
+    if os.path.exists(tmp_path):
+        try:
+            os.remove(tmp_path)
+        except OSError:
+            pass
+
+    src = sqlite3.connect(plain_path)
+    src.row_factory = sqlite3.Row
+    dst = None
+    try:
+        dst = apsw.Connection(tmp_path)
+        dcur = dst.cursor()
+        dcur.execute("PRAGMA key = '" + key + "'")
+
+        for stmt in SCHEMA.split(";"):
+            s = stmt.strip()
+            if s:
+                dcur.execute(s)
+
+        tables = [
+            r[0]
+            for r in src.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+            ).fetchall()
+        ]
+
+        dcur.execute("BEGIN")
+        for table in tables:
+            rows = src.execute("SELECT * FROM " + table).fetchall()
+            if not rows:
+                continue
+            cols = list(rows[0].keys())
+            col_list = ",".join(cols)
+            placeholders = ",".join(["?"] * len(cols))
+            for row in rows:
+                vals = [row[c] for c in cols]
+                dcur.execute(
+                    "INSERT INTO " + table + " (" + col_list + ") VALUES (" + placeholders + ")",
+                    vals,
+                )
+        dcur.execute("COMMIT")
+    finally:
+        try:
+            if dst is not None:
+                dst.close()
+        except Exception:
+            pass
+        src.close()
+
+    bak_path = plain_path + ".plain.bak"
+    if os.path.exists(bak_path):
+        try:
+            os.remove(bak_path)
+        except OSError:
+            pass
+
+    os.replace(plain_path, bak_path)
+    os.replace(tmp_path, plain_path)
+
+    for p in (bak_path, plain_path + "-wal", plain_path + "-shm"):
+        try:
+            if os.path.exists(p):
+                os.remove(p)
+        except OSError:
+            pass
+
+
 def _read_key_file():
     key_file = os.path.join(DATA_DIR, ".nexora_db_key")
     if os.path.exists(key_file):
@@ -396,6 +473,7 @@ def get_conn():
     conn = apsw.Connection(DB_PATH)
     cur = conn.cursor()
     cur.execute(f"PRAGMA key = '{key}'")
+    cur.execute("PRAGMA busy_timeout = 5000")
     cur.execute("PRAGMA foreign_keys = ON")
     return ConnectionWrapper(conn)
 
