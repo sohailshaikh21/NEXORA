@@ -8,6 +8,8 @@ router = APIRouter(prefix="/api")
 
 # Precomputed hours list (9 AM to 6 PM = 9..18)
 HOURS_9_TO_18 = list(range(9, 19))
+WORK_RHYTHM_HOURS = list(range(9, max(19, datetime.now().hour + 1)))
+HEATMAP_HOURS = list(range(9, 19))
 
 
 def _today() -> str:
@@ -116,8 +118,8 @@ def compute_wellness_score(day: str) -> int:
 
 
 def _work_rhythm(day: str):
-    """Hourly buckets 9AM-6PM: focus minutes vs idle minutes."""
-    hours = HOURS_9_TO_18
+    """Hourly buckets (dynamic hours): focus minutes vs idle minutes."""
+    hours = WORK_RHYTHM_HOURS
     focus_map = {h: 0 for h in hours}
     idle_map = {h: 0 for h in hours}
 
@@ -133,7 +135,7 @@ def _work_rhythm(day: str):
                 h = int(r["ts"][11:13])
             except Exception:
                 continue
-            if h < 9 or h > 18:
+            if h not in focus_map:
                 continue
             if r["app_category"] in ("focus", "other", "entertainment"):
                 focus_map[h] += r["active_seconds"] or 0
@@ -144,13 +146,21 @@ def _work_rhythm(day: str):
     finally:
         conn.close()
 
+    def _label(h):
+        if h == 0:
+            return "12 AM"
+        if h < 12:
+            return f"{h} AM"
+        if h == 12:
+            return "12 PM"
+        return f"{h - 12} PM"
+
     out = []
     for h in hours:
-        label = f"{h if h <= 12 else h - 12} {'AM' if h < 12 else 'PM'}"
         out.append({
-            "t": label,
-            "f": round(focus_map[h] / 60),
-            "i": round(idle_map[h] / 60),
+            "t": _label(h),
+            "f": int(round(focus_map[h] / 60)),
+            "i": int(round(idle_map[h] / 60)),
         })
     return out
 
@@ -331,7 +341,7 @@ def dashboard_analytics(range_: str = Query("week", alias="range", pattern="^(da
             hv = h % 12 or 12
             insights.append(f"You accept more nudges around {hv} {ampm}.")
         else:
-            insights.append("You accept more nudges between 11 AM and 1 PM.")
+            insights.append("Not enough nudge data yet — no Done responses this period.")
     finally:
         conn.close()
 
@@ -340,7 +350,7 @@ def dashboard_analytics(range_: str = Query("week", alias="range", pattern="^(da
     if best and best["value"] > 0:
         insights.append(f"Longest focus streak on {best['day']}.")
     else:
-        insights.append("Longest focus streak: 2h 40m on Wednesday.")
+        insights.append("No focus streak recorded this period.")
 
     # Rule 3: most snoozed type
     conn = get_conn()
@@ -359,7 +369,7 @@ def dashboard_analytics(range_: str = Query("week", alias="range", pattern="^(da
             }.get(rows[0]["type"], rows[0]["type"])
             insights.append(f"{lbl} reminders are snoozed most.")
         else:
-            insights.append("Eye-rest reminders are snoozed most after 4 PM.")
+            insights.append("No snoozed reminders this period.")
     finally:
         conn.close()
 
@@ -379,7 +389,7 @@ def dashboard_analytics(range_: str = Query("week", alias="range", pattern="^(da
         "break_adherence_by_day": adherence_by_day,
         "productive_hours": {
             "days": [h["day"] for h in heat_rows],
-            "hours": ["9", "10", "11", "12", "1", "2", "3", "4", "5", "6"],
+            "hours": [str(h if h <= 12 else h - 12) for h in HEATMAP_HOURS],
             "grid": [h["row"] for h in heat_rows],
         },
         "insights": insights,

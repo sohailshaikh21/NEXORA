@@ -112,6 +112,27 @@ export default function AnalyticsScreen({ onNavigate }: AnalyticsProps) {
   const [data, setData] = useState<any>(null);
   const [search, setSearch] = useState('');
 
+  const handleExport = () => {
+    if (!data) return;
+    const lines: string[] = [];
+    lines.push('Metric,Value');
+    lines.push('Avg Screen Time,' + (data.metrics?.avg_screen_time_label || '0m'));
+    lines.push('Break Adherence,' + (data.metrics?.break_adherence_pct ?? 0) + '%');
+    lines.push('Avg Focus Session,' + (data.metrics?.avg_focus_session_min ?? 0) + ' min');
+    lines.push('Nudges Accepted,' + (data.metrics?.nudges_accepted_pct ?? 0) + '%');
+    lines.push('');
+    lines.push('Day,Screen Time (min)');
+    for (const t of (data.screen_time_trend || [])) {
+      lines.push(t.day + ',' + (t.min ?? 0));
+    }
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'nexora-analytics-' + range + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
   useEffect(() => {
     let alive = true;
     const load = async () => {
@@ -145,6 +166,10 @@ export default function AnalyticsScreen({ onNavigate }: AnalyticsProps) {
       }))
     : fallbackTrend;
 
+  const trendMax = Math.max(1, ...trendData.map((d: any) => Number(d.hours) || 0));
+  const yMax = Math.max(1, Math.ceil(trendMax * 1.15));
+  const yTicks = Array.from({ length: 5 }, (_, i) => +((yMax * i) / 4).toFixed(2));
+
   const splitParts = data?.time_split?.parts?.length
     ? data.time_split.parts.map((p: any) => ({
         name: p.name,
@@ -165,6 +190,15 @@ export default function AnalyticsScreen({ onNavigate }: AnalyticsProps) {
     : fallbackHeat;
 
   const heatDays = data?.productive_hours?.days || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const heatHours = data?.productive_hours?.hours?.length
+    ? data.productive_hours.hours.map((h: any) => {
+        const n = parseInt(String(h), 10);
+        if (n === 0) return '12 AM';
+        if (n < 12) return `${n} AM`;
+        if (n === 12) return '12 PM';
+        return `${n - 12} PM`;
+      })
+    : ['9 AM', '10 AM', '11 AM', '12 PM', '1 PM', '2 PM', '3 PM', '4 PM', '5 PM', '6 PM'];
 
   const insights = data?.insights?.length
     ? data.insights
@@ -276,7 +310,7 @@ export default function AnalyticsScreen({ onNavigate }: AnalyticsProps) {
               </button>
             </div>
             <span className="ctrl-divider" />
-            <button type="button" className="export">
+            <button type="button" className="export" onClick={handleExport}>
               <Download size={15} /> Export
             </button>
           </div>
@@ -337,7 +371,7 @@ export default function AnalyticsScreen({ onNavigate }: AnalyticsProps) {
                   </defs>
                   <CartesianGrid stroke="#d7cbed" vertical strokeDasharray="3 3" />
                   <XAxis dataKey="day" tick={{ fill: '#11105b', fontSize: 11, fontWeight: 600 }} axisLine={{ stroke: '#b8a9d5' }} />
-                  <YAxis domain={[0, 8]} ticks={[0, 2, 4, 6, 8]} tickFormatter={(v) => v + 'h'} tick={{ fill: '#11105b', fontSize: 10.5 }} axisLine={false} />
+                  <YAxis domain={[0, yMax]} ticks={yTicks} tickFormatter={(v) => v + 'h'} tick={{ fill: '#11105b', fontSize: 10.5 }} axisLine={false} />
                   <Tooltip />
                   <Area
                     type="monotone"
