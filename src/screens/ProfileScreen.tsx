@@ -53,23 +53,22 @@ const ALL_BADGES = [
   { id: 'early_bird',      label: 'Early Bird',      icon: Eye,           earnedType: 'blue'   },
 ];
 
-const goals = [
-  { icon: Coffee, title: 'Take 8 breaks per day', count: '7 of 9 today', width: '76%', tone: 'purple' },
-  { icon: Droplet, title: 'Drink water reminders', count: '5 of 6', width: '74%', tone: 'blue' },
-  { icon: Eye, title: 'Eye rest', count: '4 of 5', width: '71%', tone: 'purple' },
-];
-
 export default function ProfileScreen({ userName, onNavigate }: { userName?: string; onNavigate?: (s: string) => void }) {
   const displayName = userName?.trim() || 'there';
   const [dark, setDark] = useState(false);
   const [search, setSearch] = useState('');
   const [prof, setProf] = useState<any>(null);
+  const [events, setEvents] = useState<any[]>([]);
 
   useEffect(() => {
     const load = async () => {
       try {
-        const r = await api.get('/api/profile');
+        const [r, n] = await Promise.all([
+          api.get('/api/profile'),
+          api.get('/api/nudges/recent?limit=200').catch(() => null),
+        ]);
         setProf(r);
+        setEvents((n && n.events) || []);
       } catch {}
     };
     load();
@@ -92,6 +91,59 @@ export default function ProfileScreen({ userName, onNavigate }: { userName?: str
   const level = prof?.level ?? 1;
   const earnedBadges: any[] = prof?.badges || [];
   const levelPct = Math.min(100, Math.round((xpProgress / Math.max(1, xpNeeded)) * 100));
+
+  const todayIso = new Date().toLocaleDateString('en-CA');
+  const doneToday = events.filter((e: any) => e.status === 'done' && (e.responded_at || '').slice(0, 10) === todayIso);
+  const countType = (type: string) => doneToday.filter((e: any) => e.type === type).length;
+  const breaksToday = countType('movement');
+  const hydrationToday = countType('hydration');
+  const eyeToday = countType('eye');
+
+  const goalTargets = [
+    { icon: Coffee, title: 'Take 8 breaks per day', current: breaksToday, target: 8, tone: 'purple', suffix: 'today' },
+    { icon: Droplet, title: 'Drink water reminders', current: hydrationToday, target: 6, tone: 'blue', suffix: '' },
+    { icon: Eye, title: 'Eye rest', current: eyeToday, target: 5, tone: 'purple', suffix: '' },
+  ];
+
+  const goals = goalTargets.map((g) => ({
+    icon: g.icon,
+    title: g.title,
+    tone: g.tone,
+    count: g.suffix ? `${g.current} of ${g.target} ${g.suffix}` : `${g.current} of ${g.target}`,
+    width: `${Math.min(100, Math.round((g.current / Math.max(1, g.target)) * 100))}%`,
+  }));
+
+  const weeklyBreakData = (() => {
+    const days: { day: string; value: number; iso: string }[] = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const iso = d.toLocaleDateString('en-CA');
+      const label = d.toLocaleDateString('en-US', { weekday: 'short' });
+      const count = events.filter((e: any) => e.status === 'done' && (e.responded_at || '').slice(0, 10) === iso).length;
+      days.push({ day: label, value: count, iso });
+    }
+    return days;
+  })();
+
+  const maxBreak = Math.max(1, ...weeklyBreakData.map((d) => d.value));
+
+  const exportData = async () => {
+    try {
+      const res = await api.get('/api/data/export');
+      const blob = new Blob([JSON.stringify(res, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `nexora-export-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch {}
+  };
+
+  const deleteData = async () => {
+    if (!window.confirm('Delete all local NEXORA data permanently?')) return;
+    try { await api.post('/api/data/delete'); window.location.reload(); } catch {}
+  };
 
   return (
     <div className={'profile-page ' + (dark ? 'is-dark' : '')}>
@@ -216,10 +268,10 @@ export default function ProfileScreen({ userName, onNavigate }: { userName?: str
                   {[10, 8, 6, 4, 2, 0].map((n) => <div key={n}><span>{n}</span></div>)}
                 </div>
                 <div className="bars">
-                  {[{ day: 'Mon', value: 6 }, { day: 'Tue', value: 8 }, { day: 'Wed', value: 7 }, { day: 'Thu', value: 9 }, { day: 'Fri', value: 7 }, { day: 'Sat', value: 8 }, { day: 'Sun', value: 6 }].map((d) => (
+                  {weeklyBreakData.map((d) => (
                     <div className="bar-col" key={d.day}>
                       <b>{d.value}</b>
-                      <i style={{ height: (d.value / 10) * 74 + '%' }} />
+                      <i style={{ height: Math.max(2, (d.value / maxBreak) * 74) + '%' }} />
                       <span>{d.day}</span>
                     </div>
                   ))}
@@ -240,10 +292,10 @@ export default function ProfileScreen({ userName, onNavigate }: { userName?: str
               <button type="button" className="account-row" onClick={() => onNavigate?.('Settings')}>
                 <ShieldCheck /><b>Privacy and Settings</b><ChevronRight className="chev" />
               </button>
-              <button type="button" className="account-row">
+              <button type="button" className="account-row" onClick={exportData}>
                 <Download /><b>Export My Data</b><ChevronRight className="chev" />
               </button>
-              <button type="button" className="account-row danger">
+              <button type="button" className="account-row danger" onClick={deleteData}>
                 <Trash2 /><b>Delete My Data</b><ChevronRight className="chev" />
               </button>
             </div>
