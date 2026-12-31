@@ -1,4 +1,4 @@
-# backend/app/calendar_sync.py
+﻿# backend/app/calendar_sync.py
 import json
 import logging
 import threading
@@ -174,12 +174,23 @@ def _run_oauth_flow(client_id: str, client_secret: str) -> None:
             }
         }
         flow = InstalledAppFlow.from_client_config(client_config, SCOPES)
-        creds = flow.run_local_server(
-            port=0,
-            open_browser=False,
-            authorization_prompt_message="OPEN THIS URL IN BROWSER: {url}",
-            success_message="Authentication complete. You can close this tab.",
-        )
+        try:
+            creds = flow.run_local_server(
+                port=0,
+                host='127.0.0.1',
+                open_browser=True,
+                timeout=120,
+                authorization_prompt_message="OPEN THIS URL IN BROWSER: {url}",
+                success_message="Authentication complete. You can close this tab.",
+            )
+        except TypeError:
+            creds = flow.run_local_server(
+                port=0,
+                host='127.0.0.1',
+                open_browser=True,
+                authorization_prompt_message="OPEN THIS URL IN BROWSER: {url}",
+                success_message="Authentication complete. You can close this tab.",
+            )
         _save_creds(creds)
         with _cache_lock:
             _busy_cache["fetched_at"] = 0.0

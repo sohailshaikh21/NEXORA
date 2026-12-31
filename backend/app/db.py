@@ -3,7 +3,12 @@ import sys
 import sqlite3  # only used for plaintext -> encrypted migration
 from datetime import date, datetime
 
-import apsw
+try:
+    import apsw
+    _APSW_AVAILABLE = True
+except Exception:
+    apsw = None
+    _APSW_AVAILABLE = False
 
 from . import secret_store
 
@@ -465,7 +470,17 @@ def _ensure_db_ready():
 
 # ================= Public DB API =================
 
+def fallback_plain_conn():
+    os.makedirs(DATA_DIR, exist_ok=True)
+    plain_path = os.path.join(DATA_DIR, "nexora_plain.db")
+    conn = sqlite3.connect(plain_path)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
 def get_conn():
+    if not _APSW_AVAILABLE:
+        return fallback_plain_conn()
     """Return a new encrypted APSW connection with dict-like rows."""
     os.makedirs(DATA_DIR, exist_ok=True)
     key = _ensure_db_ready()
@@ -476,6 +491,24 @@ def get_conn():
     cur.execute("PRAGMA busy_timeout = 5000")
     cur.execute("PRAGMA foreign_keys = ON")
     return ConnectionWrapper(conn)
+
+
+def _default_next_due(rule, start_time):
+    from datetime import timedelta
+    now = datetime.now()
+    try:
+        hh, mm = [int(x) for x in str(start_time).split(":")[:2]]
+    except Exception:
+        hh, mm = 9, 0
+    dt = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
+    if dt <= now:
+        if rule == "daily":
+            dt += timedelta(days=1)
+        else:
+            step = {"every_60_min": 60, "every_90_min": 90, "every_120_min": 120}.get(rule, 60)
+            while dt <= now:
+                dt += timedelta(minutes=step)
+    return dt.isoformat()
 
 
 def init_db():
@@ -495,9 +528,9 @@ def init_db():
         if row is None or row["n"] == 0:
             for type_, label, detail, rule, start in DEFAULT_REMINDERS:
                 conn.execute(
-                    "INSERT INTO reminders (type, label, detail, repeat_rule, start_time) "
-                    "VALUES (?, ?, ?, ?, ?)",
-                    (type_, label, detail, rule, start),
+                    "INSERT INTO reminders (type, label, detail, repeat_rule, start_time, next_due) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (type_, label, detail, rule, start, _default_next_due(rule, start)),
                 )
 
         conn.commit()

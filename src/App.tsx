@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import WelcomeScreen from './screens/WelcomeScreen';
 import PrivacyScreen from './screens/PrivacyScreen';
 import SetupScreen, { type SetupData } from './screens/SetupScreen';
+
 import LockScreen from './screens/LockScreen';
 import HomeScreen from './screens/HomeScreen';
 import AnalyticsScreen from './screens/AnalyticsScreen';
@@ -66,6 +67,22 @@ export default function App() {
       }
     }
     setReady(true);
+
+    // Sync name from backend DB (source of truth after DB reset)
+    (async () => {
+      try {
+        const res: any = await api.get('/api/settings');
+        const s = res?.settings || res || {};
+        const dbName = String(s.name || '').trim();
+        if (dbName && dbName.toLowerCase() !== 'there') {
+          const saved = localStorage.getItem('nexora_profile');
+          const parsed = saved ? JSON.parse(saved) : {};
+          parsed.name = dbName;
+          localStorage.setItem('nexora_profile', JSON.stringify(parsed));
+          setProfile((p) => ({ ...(p || ({} as SetupData)), ...parsed }) as SetupData);
+        }
+      } catch {}
+    })();
   }, []);
 
   // Electron window controls
