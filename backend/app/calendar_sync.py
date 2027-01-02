@@ -1,5 +1,9 @@
 ﻿# backend/app/calendar_sync.py
 import json
+import ctypes
+import subprocess
+import sys
+import os
 import logging
 import threading
 import time
@@ -23,7 +27,7 @@ KEY_TOKEN = "google_calendar_token"
 _cache_lock = threading.Lock()
 _busy_cache: dict[str, Any] = {"day": None, "intervals": [], "fetched_at": 0.0}
 _connect_lock = threading.Lock()
-_connect_state: dict[str, Any] = {"running": False, "status": "idle", "error": None}
+_connect_state: dict[str, Any] = {"running": False, "status": "idle", "error": None, "auth_url": None}
 
 
 class CredentialsBody(BaseModel):
@@ -160,6 +164,68 @@ def is_in_meeting_now() -> bool:
     return False
 
 
+class _AuthMsgProxy:
+    """Capture OAuth URL from run_local_server and open it in default browser."""
+    def __init__(self, on_url):
+        self._on_url = on_url
+    def format(self, **kwargs):
+        url = kwargs.get("url") or ""
+        if url:
+            try:
+                with _connect_lock:
+                    _connect_state["auth_url"] = url
+            except Exception:
+                pass
+            if self._on_url:
+                try:
+                    self._on_url(url)
+                except Exception as exc:
+                    log.warning("OAuth browser open failed: %s", exc)
+        return f"OPEN THIS URL IN BROWSER: {url}"
+
+
+def _open_url_in_browser(url):
+    if sys.platform == "win32":
+        co_init = False
+        try:
+            hr = ctypes.windll.ole32.CoInitializeEx(None, 0x2)  # COINIT_APARTMENTTHREADED
+            co_init = hr in (0, 1)
+        except Exception as exc:
+            log.warning("CoInitializeEx failed: %s", exc)
+
+        try:
+            res = ctypes.windll.shell32.ShellExecuteW(None, "open", url, None, None, 1)
+            if res > 32:
+                log.info("OAuth URL opened via ShellExecuteW")
+                return
+            log.warning("ShellExecuteW returned code %s", res)
+        except Exception as exc:
+            log.warning("ShellExecuteW failed: %s", exc)
+        finally:
+            if co_init:
+                try:
+                    ctypes.windll.ole32.CoUninitialize()
+                except Exception:
+                    pass
+
+        try:
+            subprocess.Popen(["cmd", "/c", "start", "", url], shell=False)
+            log.info("OAuth URL opened via cmd start")
+            return
+        except Exception as exc:
+            log.warning("cmd start failed: %s", exc)
+
+    try:
+        import webbrowser
+        webbrowser.open(url)
+        log.info("OAuth URL opened via webbrowser")
+    except Exception as exc:
+        log.warning("webbrowser.open failed: %s", exc)
+
+
+_AUTH_MSG_PROXY = _AuthMsgProxy(_open_url_in_browser)
+
+
 def _run_oauth_flow(client_id: str, client_secret: str) -> None:
     try:
         from google_auth_oauthlib.flow import InstalledAppFlow
@@ -178,17 +244,17 @@ def _run_oauth_flow(client_id: str, client_secret: str) -> None:
             creds = flow.run_local_server(
                 port=0,
                 host='127.0.0.1',
-                open_browser=True,
+                open_browser=False,
                 timeout=120,
-                authorization_prompt_message="OPEN THIS URL IN BROWSER: {url}",
+                authorization_prompt_message=_AUTH_MSG_PROXY,
                 success_message="Authentication complete. You can close this tab.",
             )
         except TypeError:
             creds = flow.run_local_server(
                 port=0,
                 host='127.0.0.1',
-                open_browser=True,
-                authorization_prompt_message="OPEN THIS URL IN BROWSER: {url}",
+                open_browser=False,
+                authorization_prompt_message=_AUTH_MSG_PROXY,
                 success_message="Authentication complete. You can close this tab.",
             )
         _save_creds(creds)
@@ -197,11 +263,13 @@ def _run_oauth_flow(client_id: str, client_secret: str) -> None:
         with _connect_lock:
             _connect_state["status"] = "connected"
             _connect_state["error"] = None
+            _connect_state["auth_url"] = None
     except Exception as exc:
         log.warning("Calendar OAuth failed: %s", exc)
         with _connect_lock:
             _connect_state["status"] = "error"
             _connect_state["error"] = type(exc).__name__
+            _connect_state["auth_url"] = None
     finally:
         with _connect_lock:
             _connect_state["running"] = False
@@ -215,6 +283,7 @@ def calendar_status():
         connecting = _connect_state["running"]
         c_status = _connect_state["status"]
         c_err = _connect_state["error"]
+        c_auth_url = _connect_state.get("auth_url")
 
     return {
         "ok": True,
@@ -223,6 +292,7 @@ def calendar_status():
         "connecting": connecting,
         "connect_status": c_status,
         "error": c_err,
+        "auth_url": c_auth_url,
         "pause_during_meetings": _truthy(_get_setting("pause_during_meetings", "true"), True),
         "in_meeting": is_in_meeting_now() if token else False,
     }
@@ -256,9 +326,22 @@ def calendar_connect():
         _connect_state["running"] = True
         _connect_state["status"] = "waiting_browser"
         _connect_state["error"] = None
+        _connect_state["auth_url"] = None
 
     t = threading.Thread(target=_run_oauth_flow, args=(cid, csec), daemon=True)
     t.start()
+
+    # Auth URL capture hone tak max 3 sec wait karo
+    for _ in range(30):
+        time.sleep(0.1)
+        with _connect_lock:
+            if _connect_state.get("auth_url"):
+                return {
+                    "ok": True,
+                    "connecting": True,
+                    "auth_url": _connect_state["auth_url"],
+                    "message": "Open auth_url in browser.",
+                }
     return {
         "ok": True,
         "connecting": True,
@@ -276,6 +359,7 @@ def calendar_disconnect():
     with _connect_lock:
         _connect_state["status"] = "idle"
         _connect_state["error"] = None
+        _connect_state["auth_url"] = None
     return {"ok": True, "connected": False}
 
 

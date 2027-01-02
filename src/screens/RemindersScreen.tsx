@@ -202,17 +202,29 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
 
   const connectCalendar = async () => {
     setCalBusy(true);
+    const popup = window.open('', '_blank');
     try {
       const res = await api.post('/api/calendar/connect');
       if (res?.ok) {
-        flash('Terminal me print hua URL browser me kholein');
+        const url = (res as any).auth_url;
+        if (url && popup) {
+          popup.location.href = url;
+        } else if (url) {
+          window.open(url, '_blank', 'noopener');
+        } else {
+          popup?.close();
+          flash('URL terminal me print hua hai ? manually copy karein');
+        }
+        flash('Browser me Google login complete karein');
         setCal((c: any) => ({ ...c, connecting: true, connect_status: 'waiting_browser' }));
       } else {
+        popup?.close();
         flash(res?.detail || 'Connect failed');
       }
       await loadAll();
     } catch {
-      flash('Connect failed â€” Google Client ID/Secret save hain?');
+      popup?.close();
+      flash('Connect failed ? Google Client ID/Secret save hain?');
     } finally { setCalBusy(false); }
   };
 
@@ -279,6 +291,40 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
   const calConnected = !!cal?.connected;
   const calConnecting = !!(cal?.connecting || cal?.connect_status === 'waiting_browser');
   const inMeeting = !!cal?.in_meeting;
+
+  // authPollingReminders
+  useEffect(() => {
+    if (!calConnecting) return;
+    let alive = true;
+    const id = setInterval(async () => {
+      try {
+        const st: any = await api.get('/api/calendar/status');
+        if (alive && st) setCal(st);
+      } catch {}
+    }, 1500);
+    return () => { alive = false; clearInterval(id); };
+  }, [calConnecting]);
+
+  const lastAuthUrlRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (calConnecting && cal?.auth_url && lastAuthUrlRef.current !== cal.auth_url) {
+      lastAuthUrlRef.current = cal.auth_url;
+      try { window.open(cal.auth_url, '_blank', 'noopener'); } catch {}
+    }
+  }, [calConnecting, cal?.auth_url]);
+
+  useEffect(() => {
+    if (!calConnecting) return;
+    let stopped = false;
+    const id = setInterval(async () => {
+      try {
+        const st: any = await api.get('/api/calendar/status');
+        if (stopped) return;
+        if (st) setCal(st);
+      } catch {}
+    }, 2000);
+    return () => { stopped = true; clearInterval(id); };
+  }, [calConnecting]);
   return (
     <div className={'reminders-page ' + (dark ? 'is-dark' : '')}>
       <style>{`
@@ -297,6 +343,12 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
         .rm-cal-pill.connected{background:#d9f7ea;color:#0b6e51;box-shadow:none}
         .rm-cal-pill.connected i{width:7px;height:7px;border-radius:50%;background:#17c483}
         .rm-cal-pill:disabled{opacity:.55;cursor:not-allowed}
+        .rm-auth-overlay{position:fixed;inset:0;background:rgba(30,15,80,.55);display:grid;place-items:center;z-index:999}
+        .rm-auth-modal{background:#fff;border-radius:20px;padding:24px;text-align:center;max-width:360px;box-shadow:0 20px 60px rgba(20,10,60,.45);font-family:'Nunito Sans',Arial,sans-serif}
+        .rm-auth-modal h3{margin:0 0 8px;color:#11165f;font-size:18px}
+        .rm-auth-modal p{margin:0 0 16px;color:#4a3d7a;font-size:13px}
+        .rm-auth-link{display:inline-block;background:linear-gradient(135deg,#7b57f0,#5b36d6);color:#fff;padding:12px 24px;border-radius:12px;font-weight:800;text-decoration:none;margin-bottom:10px}
+        .rm-auth-cancel{display:block;margin:8px auto 0;background:transparent;border:0;color:#6b5a9e;font-size:12px;cursor:pointer}
       `}</style>
 
       <aside className="sidebar">
@@ -428,7 +480,7 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
                 return (
                   <div className="rm-act-row" key={a.id}>
                     <span className={'rm-ic-sm ' + meta.tone}><Icon size={16} fill={a.type === 'movement' ? 'none' : 'currentColor'} /></span>
-                    <b>{label} Â· {fmtTime(a.responded_at)}</b>
+                    <b>{label} · {fmtTime(a.responded_at)}</b>
                     <span className={'rm-status ' + a.status}>{statusLabel}</span>
                   </div>
                 );
@@ -452,6 +504,10 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
         </div>
       </main>
 
+      >Cancel</button>
+          </div>
+        </div>
+      )}
       {toast && <div className="rm-toast">{toast}</div>}
 
       {modal && (
@@ -488,5 +544,6 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
     </div>
   );
 }
+
 
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   BellRing,
   CalendarDays,
@@ -9,6 +9,7 @@ import {
   UserRound,
 } from 'lucide-react'
 import './setup.css'
+import { api } from '../lib/api'
 
 const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const intensities = [
@@ -56,6 +57,62 @@ export default function SetupScreen({ onBack, onFinish }: SetupScreenProps) {
   const [pin, setPin] = useState('')
   const [calendarConnected, setCalendarConnected] = useState(false)
   const [complete, setComplete] = useState(false)
+  const [calBusy, setCalBusy] = useState(false)
+  const [calMsg, setCalMsg] = useState('')
+  const [authUrl, setAuthUrl] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    api.get('/api/calendar/status')
+      .then((r: any) => { if (alive) setCalendarConnected(!!r?.connected) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [])
+
+  async function handleCalendarClick() {
+    if (calBusy) return;
+    setCalBusy(true);
+    setCalMsg('');
+    const popup = window.open('', '_blank');
+    try {
+      if (calendarConnected) {
+        popup?.close();
+        await api.post('/api/calendar/disconnect');
+        setCalendarConnected(false);
+        setCalMsg('Calendar disconnected');
+      } else {
+        const res: any = await api.post('/api/calendar/connect');
+        if (!res?.ok) {
+          popup?.close();
+          setCalMsg(res?.detail || 'Connect failed ? save Google Client ID/Secret in Settings first');
+        } else {
+          const url = res.auth_url;
+          if (url && popup) {
+            popup.location.href = url;
+          } else if (url) {
+            window.open(url, '_blank');
+          } else {
+            popup?.close();
+            setCalMsg('URL terminal me print hua hai ? manually copy karein');
+          }
+          setCalMsg('Browser me Google login complete karein...');
+          for (let i = 0; i < 30; i++) {
+            await new Promise((r) => setTimeout(r, 3000));
+            try {
+              const st: any = await api.get('/api/calendar/status');
+              if (st?.connected) { setCalendarConnected(true); setCalMsg('Calendar connected'); break; }
+              if (st?.connect_status === 'error') { setCalMsg('OAuth failed ? try again'); break; }
+            } catch {}
+          }
+        }
+      }
+    } catch {
+      popup?.close();
+      setCalMsg('Calendar request failed');
+    } finally {
+      setCalBusy(false);
+    }
+  }
 
   function toggleDay(day: string) {
     setSelectedDays((current) =>
@@ -211,11 +268,18 @@ export default function SetupScreen({ onBack, onFinish }: SetupScreenProps) {
                 <button
                   type="button"
                   className={calendarConnected ? 'calendar-button connected' : 'calendar-button'}
-                  onClick={() => setCalendarConnected((connected) => !connected)}
+                  onClick={handleCalendarClick}
+                  disabled={calBusy}
                 >
                   <CalendarDays size={22} fill="currentColor" />
-                  {calendarConnected ? 'Calendar connected' : 'Connect Calendar'}
+                  {calBusy ? 'Connecting…' : calendarConnected ? 'Calendar connected' : 'Connect Calendar'}
                 </button>
+                {calMsg && <p className="calendar-note">{calMsg}</p>}
+                {authUrl && (
+                  <a href={authUrl} target="_blank" rel="noopener noreferrer" className="calendar-note" style={{ textDecoration: 'underline', display: 'inline-block', marginTop: 4 }}>
+                    Open Google Login
+                  </a>
+                )}
                 <p className="calendar-note">
                   Used only to pause nudges during meetings.
                 </p>

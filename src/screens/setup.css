@@ -730,3 +730,9 @@
     font-size: 14px;
   }
 }
+.setup-auth-overlay{position:fixed;inset:0;background:rgba(30,15,80,.55);display:grid;place-items:center;z-index:999}
+.setup-auth-modal{background:#fff;border-radius:20px;padding:24px;text-align:center;max-width:360px;box-shadow:0 20px 60px rgba(20,10,60,.45);font-family:"Nunito Sans",Arial,sans-serif}
+.setup-auth-modal h3{margin:0 0 8px;color:#11165f;font-size:18px}
+.setup-auth-modal p{margin:0 0 16px;color:#4a3d7a;font-size:13px}
+.setup-auth-link{display:inline-block;background:linear-gradient(135deg,#7b57f0,#5b36d6);color:#fff;padding:12px 24px;border-radius:12px;font-weight:800;text-decoration:none;margin-bottom:10px}
+.setup-auth-cancel{display:block;margin:8px auto 0;background:transparent;border:0;color:#6b5a9e;font-size:12px;cursor:pointer}
