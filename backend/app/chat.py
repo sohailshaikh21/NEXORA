@@ -1,4 +1,4 @@
-import re
+﻿import re
 from datetime import datetime
 from typing import Optional
 
@@ -215,7 +215,7 @@ def chat_insights():
         "screen_time_label": _fmt_hm(screen_min * 60),
         "breaks_taken": counts["done"],
         "breaks_total": total,
-        "breaks_label": f"{counts['done']} of {max(total, 9)}",
+        "breaks_label": f"{counts['done']} of {max(total, 8)}",
         "current_state": state_label,
     }
 
@@ -251,7 +251,7 @@ def get_llm_settings():
         "provider": provider,
         "model": cfg.get("model", ""),
         "key_configured": bool(key),
-        "key_hint": f"••••{key[-4:]}" if key else None,
+        "key_hint": f"â€¢â€¢â€¢â€¢{key[-4:]}" if key else None,
     }
 
 

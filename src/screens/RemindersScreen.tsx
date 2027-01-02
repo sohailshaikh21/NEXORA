@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import {
   Home, ChartNoAxesColumn, BellRing, MessageCircle, UserRound, Settings,
   Search, ChevronDown, Minus, Square, X, Plus, ArrowRight, Eye, Droplet,
@@ -212,7 +212,7 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
       }
       await loadAll();
     } catch {
-      flash('Connect failed — Google Client ID/Secret save hain?');
+      flash('Connect failed â€” Google Client ID/Secret save hain?');
     } finally { setCalBusy(false); }
   };
 
@@ -361,7 +361,7 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
                   </div>
                 );
               })}
-              {reminders.length === 0 && <div className="rm-empty">No reminders yet. Click “Add Reminder”.</div>}
+              {reminders.length === 0 && <div className="rm-empty">No reminders yet. Click â€œAdd Reminderâ€.</div>}
             </div>
           </section>
 
@@ -374,7 +374,7 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
                 </button>
               ) : (
                 <button type="button" className="rm-cal-pill" onClick={connectCalendar} disabled={calBusy || calConnecting}>
-                  {calBusy || calConnecting ? 'Connecting…' : 'Connect Calendar'}
+                  {calBusy || calConnecting ? 'Connectingâ€¦' : 'Connect Calendar'}
                 </button>
               )}
             </header>
@@ -384,7 +384,7 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
                 <CalendarDays size={20} color="#6d34e0" />
                 <div className="rm-setting-label">
                   Pause during meetings
-                  <small>{calConnected && inMeeting ? 'Meeting active — nudges paused' : '(Google Calendar synced)'}</small>
+                  <small>{calConnected && inMeeting ? 'Meeting active â€” nudges paused' : (calConnected ? '(Google Calendar synced)' : '(Connect Calendar above)')}</small>
                 </div>
                 <Switch on={pauseMeetings} onToggle={togglePauseMeetings} label="Pause during meetings" />
               </div>
@@ -428,7 +428,7 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
                 return (
                   <div className="rm-act-row" key={a.id}>
                     <span className={'rm-ic-sm ' + meta.tone}><Icon size={16} fill={a.type === 'movement' ? 'none' : 'currentColor'} /></span>
-                    <b>{label} · {fmtTime(a.responded_at)}</b>
+                    <b>{label} Â· {fmtTime(a.responded_at)}</b>
                     <span className={'rm-status ' + a.status}>{statusLabel}</span>
                   </div>
                 );
@@ -488,3 +488,5 @@ export default function RemindersScreen({ onNavigate }: { onNavigate?: (s: strin
     </div>
   );
 }
+
+

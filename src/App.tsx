@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import WelcomeScreen from './screens/WelcomeScreen';
 import PrivacyScreen from './screens/PrivacyScreen';
 import SetupScreen, { type SetupData } from './screens/SetupScreen';
-
 import LockScreen from './screens/LockScreen';
 import HomeScreen from './screens/HomeScreen';
 import AnalyticsScreen from './screens/AnalyticsScreen';

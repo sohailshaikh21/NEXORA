@@ -2,7 +2,7 @@
   "name": "nexora",
   "version": "0.1.0",
   "private": true,
-  "description": "NEXORA — Breathe · Focus · Thrive",
+  "description": "NEXORA - Breathe - Focus - Thrive",
   "author": "sohailshaikh21",
   "main": "electron/main.js",
   "scripts": {
@@ -49,37 +49,22 @@
       "package.json"
     ],
     "extraResources": [
-      {
-        "from": "backend/run.py",
-        "to": "backend/run.py"
-      },
-      {
-        "from": "backend/requirements.txt",
-        "to": "backend/requirements.txt"
-      },
+      { "from": "backend/run.py", "to": "backend/run.py" },
+      { "from": "backend/requirements.txt", "to": "backend/requirements.txt" },
       {
         "from": "backend/app",
         "to": "backend/app",
-        "filter": [
-          "**/*",
-          "!**/__pycache__/**",
-          "!**/*.pyc"
-        ]
+        "filter": ["**/*", "!**/__pycache__/**", "!**/*.pyc"]
       },
       {
         "from": "backend/python",
         "to": "backend/python",
-        "filter": [
-          "**/*",
-          "!**/__pycache__/**",
-          "!**/*.pyc"
-        ]
+        "filter": ["**/*", "!**/__pycache__/**", "!**/*.pyc"]
       }
     ],
     "win": {
-      "target": [
-        "nsis"
-      ],
+      "target": ["nsis"],
+      "icon": "build/icon.ico",
       "signAndEditExecutable": false
     },
     "nsis": {

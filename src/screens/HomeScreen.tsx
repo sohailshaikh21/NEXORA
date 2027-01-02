@@ -169,18 +169,21 @@ export default function HomeScreen({ userName, onNavigate }: HomeScreenProps) {
   const [dash, setDash] = useState<any>(null);
   const [nextNudge, setNextNudge] = useState<any>(null);
   const [cal, setCal] = useState<any>({ connected: false, in_meeting: false });
+  const [profile, setProfile] = useState<any>(null);
 
   useEffect(() => {
     let alive = true;
     const load = async () => {
       try {
-        const [data, calData] = await Promise.all([
+        const [data, calData, profData] = await Promise.all([
           api.get('/api/dashboard/home'),
           api.get('/api/calendar/status').catch(() => null),
+          api.get('/api/profile').catch(() => null),
         ]);
         if (!alive) return;
         setDash(data);
         if (calData) setCal(calData);
+        if (profData) setProfile(profData);
         setNextNudge(data?.next_nudge || null);
         setDone(false);
         setSnoozed(false);
@@ -212,7 +215,13 @@ export default function HomeScreen({ userName, onNavigate }: HomeScreenProps) {
     [items, query]
   );
 
-  const rhythmData = dash?.work_rhythm?.length ? dash.work_rhythm : fallbackRhythm;
+  const rawRhythm = Array.isArray(dash?.work_rhythm) ? dash.work_rhythm : [];
+  const normRhythm = rawRhythm.map((r: any) => ({
+    t: r.t ?? r.hour ?? r.label ?? r.time ?? r.slot ?? r.name ?? '',
+    f: Number(r.f ?? r.focus ?? r.focus_min ?? r.focus_minutes ?? r.active ?? 0) || 0,
+    i: Number(r.i ?? r.idle ?? r.idle_min ?? r.idle_minutes ?? 0) || 0,
+  })).filter((x: any) => x.t);
+  const rhythmData = normRhythm.length ? normRhythm : fallbackRhythm;
   const screenLabel = dash?.metrics?.screen_time_label || '0m';
   const adherencePct = dash?.metrics?.break_adherence_pct ?? 0;
   const streakDays = dash?.metrics?.focus_streak_days ?? 0;
@@ -223,6 +232,15 @@ export default function HomeScreen({ userName, onNavigate }: HomeScreenProps) {
   const trackerState = dash?.current_state?.label || 'Focus';
   const stateLabel = calInMeeting ? 'Meeting' : trackerState;
 
+  const badgesRaw = profile?.badges;
+  const levelText = (() => {
+    const lv = profile?.level;
+    if (typeof lv === 'string' && lv.trim()) return lv;
+    const num = typeof lv === 'number' ? lv : (profile?.level_number ?? profile?.level_num ?? 1);
+    const name = profile?.level_name || profile?.level_title || profile?.title || 'Wellness Explorer';
+    return 'Level ' + num + ' · ' + name;
+  })();
+  const badgesCount = Array.isArray(badgesRaw) ? badgesRaw.length : (typeof badgesRaw === 'number' ? badgesRaw : (profile?.badges_count ?? 0));
   const stateDescription =
     stateLabel === 'Meeting'
       ? calInMeeting
@@ -233,6 +251,23 @@ export default function HomeScreen({ userName, onNavigate }: HomeScreenProps) {
       : calConnected
       ? 'Nudges paused during meetings (Google Calendar synced).'
       : 'Nudges paused during meetings.';
+
+  // Real deltas & focus text from dashboard data
+  const trendArr = Array.isArray(dash?.trend_7d) ? dash.trend_7d : [];
+  const todayMin = trendArr.length ? Number(trendArr[trendArr.length - 1]?.min ?? 0) : 0;
+  const yestMin = trendArr.length > 1 ? Number(trendArr[trendArr.length - 2]?.min ?? 0) : 0;
+  let screenDelta: string | undefined;
+  if (yestMin > 0) {
+    const diff = Math.round(((todayMin - yestMin) / yestMin) * 100);
+    if (diff !== 0) screenDelta = (diff > 0 ? '↑ ' : '↓ ') + Math.abs(diff) + '%';
+  }
+  const focusMinutes = Number(dash?.metrics?.screen_time_min ?? 0);
+  const focusHours = Math.floor(focusMinutes / 60);
+  const focusMins = focusMinutes % 60;
+  const focusLabel = focusMinutes >= 60 ? `${focusHours}h ${focusMins}m` : `${focusMinutes}m`;
+  const assistantLine = focusMinutes > 0
+    ? `You've logged ${focusLabel} of focus today. Consider taking a short break! 😊`
+    : 'Take a deep breath and start your day calmly. 😊';
 
   const send = async () => {
     const text = message.trim();
@@ -345,8 +380,8 @@ export default function HomeScreen({ userName, onNavigate }: HomeScreenProps) {
         </div>
 
         <div className="metrics">
-          <Metric title="Screen Time Today" value={screenLabel} change="↓ 12%" icon={<Clock3 />} tone="purple" />
-          <Metric title="Break Adherence" value={`${adherencePct}%`} change="↑ 8%" icon={<Coffee />} tone="teal" />
+          <Metric title="Screen Time Today" value={screenLabel} change={screenDelta} icon={<Clock3 />} tone="purple" />
+          <Metric title="Break Adherence" value={`${adherencePct}%`} icon={<Coffee />} tone="teal" />
           <Metric title="Focus Streak" value={`${streakDays} Days`} icon={<Flame />} tone="orange" bars />
           <Metric title="Wellness Score" value={`${wellnessScore} / 100`} icon={<Star />} tone="blue" />
         </div>
@@ -425,7 +460,7 @@ export default function HomeScreen({ userName, onNavigate }: HomeScreenProps) {
               <div className="bot"><RobotMascot /></div>
               <div>
                 <small className="disclaimer">General wellness support, not medical advice.</small>
-                <p>You've had 2h 40m of unbroken focus today. Consider taking a short break! 😊</p>
+                <p>{assistantLine}</p>
                 {chat.map((m, i) => <p className="sent" key={i}>{m}</p>)}
               </div>
             </div>
@@ -473,13 +508,13 @@ export default function HomeScreen({ userName, onNavigate }: HomeScreenProps) {
               <span><Avatar /></span>
               <div>
                 <b>{displayName}</b>
-                <small>Wellness Explorer <Crown size={14} className="crown" /></small>
+                <small>{levelText} <Crown size={14} className="crown" /></small>
               </div>
             </div>
             <div className="stats">
               <div><Trophy /><b>{streakDays}</b><small>Streak</small></div>
-              <div><Star /><b>850</b><small>Points</small></div>
-              <div><ShieldCheck /><b>3</b><small>Badges</small></div>
+              <div><Star /><b>{profile?.points ?? 0}</b><small>Points</small></div>
+              <div><ShieldCheck /><b>{badgesCount}</b><small>Badges</small></div>
             </div>
             <button className="privacy-link" onClick={() => handleNav('Settings')}>
               <ShieldCheck /> Privacy &amp; Settings <ArrowRight />
